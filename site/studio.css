@@ -1,0 +1,146 @@
+/* ONYX studio edition. Navigation, typography and shared interactive controls. */
+body.studio{--paper:#f4f4ec;--lime:#dafa61;--mint:#b8cbc2;--panel:#101e1d;--hair:rgba(211,232,219,.17);--ink:#091413;--gutter:clamp(20px,5.8vw,116px);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.studio :is(button,a,summary,select){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.studio :focus-visible{outline:2px solid var(--lime);outline-offset:4px}
+.studio [hidden]{display:none!important}
+html:has(dialog[open]){overflow:hidden}
+.studio :is(section,main)[id]{scroll-margin-top:84px}
+body.studio .site-header{padding-inline:var(--gutter);gap:24px;height:78px;border-bottom:1px solid #efffef21;backdrop-filter:blur(22px);background:#071311db;color:#f5f6ef}
+body.studio .site-header .wordmark{display:inline-flex;align-items:center;letter-spacing:.17em!important;line-height:1.15!important}
+body.studio .site-header .wordmark span,body.studio footer .wordmark span{width:19px;height:19px;box-sizing:border-box;border:3px solid var(--lime);border-radius:50%;display:inline-block;transform:skewX(-13deg)}
+body.studio .site-header nav{display:flex;align-items:center;gap:clamp(20px,2.5vw,48px)}
+body.studio .site-header nav a,body.studio .site-header nav a:last-of-type{padding:10px 0!important;border:none!important;color:#dbe4de;font:600 13px/1.4 Manrope,sans-serif!important;letter-spacing:.01em!important;background:none!important}
+body.studio .site-header nav a:is(:hover,[aria-current=page]){color:var(--lime)!important}
+body.studio .site-header .tour-launch{border-radius:100px;border-color:#cef66c82;padding:10px 18px;min-height:44px;background:#dafa5710;gap:11px;font-weight:700;transition:background .2s,color .2s}
+body.studio .site-header .tour-launch:hover{background:var(--lime);color:var(--ink)}
+body.studio .site-header .tour-launch span{display:none}
+body.studio .site-header .tour-launch .move-icon{width:17px!important;height:17px!important;flex-basis:17px!important}
+body.studio .eyebrow{font:500 11px/1.55 'DM Mono',monospace;letter-spacing:.14em;text-transform:uppercase}
+body.studio :is(main,footer,dialog,.site-header) svg.move-icon,body.studio svg.move-icon{
+ position:relative!important;inset:auto!important;display:inline-block!important;box-sizing:border-box!important;width:21px!important;height:21px!important;
+ flex:0 0 21px!important;margin:0!important;padding:0!important;overflow:visible!important;vertical-align:middle!important;pointer-events:none;
+ mask:none!important;-webkit-mask:none!important;background:none!important;border:0!important;fill:none!important;stroke:currentColor!important;stroke-width:1.75!important;color:inherit!important;
+ translate:none!important;rotate:none!important;transform:none!important;z-index:2;transition:transform .22s ease!important
+}
+body.studio svg.move-icon path{fill:none;stroke:currentColor;vector-effect:non-scaling-stroke}
+body.studio .directional-tile:has(.move-icon)>span{position:relative;z-index:2}
+body.studio :is(.philosophy-link,.pillar small,.hero-data a,.memory-explore){display:inline-flex;gap:12px;align-items:center}
+body.studio .ways-list a>.move-icon{margin-left:auto!important}
+body.studio .hero-data a .move-icon{color:var(--lime)!important}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ body.studio :is(button,a):not(:disabled):hover svg.move-icon.next{transform:translateX(3px)!important}
+ body.studio :is(button,a):hover svg.move-icon.back{transform:translateX(-3px)!important}
+}
+body.studio :is(.hero-actions,.visit-actions,.plan-actions,.section-cta) :is(a,button):has(.move-icon),body.studio :is(.pt-book,.trial-link,.reference-pill):has(.move-icon){display:inline-flex!important;justify-content:space-between;align-items:center!important;gap:16px}
+body.studio .hero.gym-hero{min-height:clamp(708px,92svh,1040px);padding:130px var(--gutter) 78px}
+body.studio .hero.gym-hero .hero-shade{background:linear-gradient(90deg,#040e0df5 0%,#05110fd1 18%,#04121168 47%,#04121104 78%),linear-gradient(#03110e77,transparent 45%,#03110e8a)!important}
+body.studio .hero.gym-hero .eyebrow{font-size:11px!important;margin-bottom:26px;letter-spacing:.14em}
+body.studio .hero.gym-hero h1{font:600 clamp(80px,min(8.5vw,14svh),148px)/.96 Manrope,sans-serif!important;letter-spacing:-.067em!important;text-transform:none!important;margin:0 0 28px}
+body.studio .hero.gym-hero h1 em{font-style:italic!important;letter-spacing:-.055em!important}
+body.studio .hero.gym-hero .hero-description{max-width:26em;line-height:1.55!important;color:#ecf0ed;margin-bottom:32px}
+body.studio .hero-actions :is(.solid-button,.ghost-button){border-radius:50px!important;padding:15px 22px!important;min-height:54px;font:700 14px/1.35 Manrope,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+body.studio .hero .hero-data{bottom:56px;right:var(--gutter)}
+body.studio .hero-trust{padding:30px var(--gutter);background:#eeefe7}
+body.studio:not(.workspace) .section-pad{padding-inline:var(--gutter)}
+body.studio:not(.workspace) main :is(.faq,.pt,.facilities,.plans-section,.schedule,.trial,.visit,.memories,.ways){padding-block:clamp(70px,7.3vw,132px)}
+body.studio:not(.workspace) :is(.ways-title,.faq,.schedule,.memories-heading,.trainer-heading,.visit,.plans-section,.membership,.manifesto,.trial) h2{font-size:clamp(48px,5.45vw,98px)!important;letter-spacing:-.06em!important;line-height:1.04!important;text-wrap:balance}
+body.studio:not(.workspace) .ways-title>p,body.studio:not(.workspace) .manifesto-copy>p{font:500 clamp(16px,1.3vw,21px)/1.6 Manrope,sans-serif;letter-spacing:-.015em;max-width:35em}
+body.studio .facility-card,body.studio .trainer-card,body.studio .memory-card{border-radius:18px;overflow:hidden}
+body.studio .facility-grid,body.studio .pt-grid,body.studio .plans-grid{gap:clamp(14px,1.4vw,26px)}
+body.studio .faq .faq-list summary{font:600 clamp(17px,1.6vw,25px)/1.45 Manrope,sans-serif;letter-spacing:-.025em;padding-block:24px}
+body.studio .faq-answer p{max-width:64ch;font-size:16px;line-height:1.7}
+body.studio .visit-map-frame,body.studio .film-video-wrap{border-radius:18px;overflow:hidden}
+body.studio footer{padding-inline:var(--gutter);gap:24px;align-items:center}
+body.studio footer p{font:400 11px/1.55 'DM Mono',monospace;letter-spacing:.05em}
+body.studio footer :is(a,button):not(.wordmark){font:600 13px/1.6 Manrope,sans-serif;text-transform:none;letter-spacing:.01em}
+/* Shared dialog system */
+body.studio dialog:not([open]){display:none!important}
+body.studio dialog[open]:not(.memory-dialog):not(.photo-dialog){box-sizing:border-box;margin:auto;inset:0;max-width:calc(100vw - 32px);max-height:calc(100dvh - 48px);overscroll-behavior:contain;overflow:auto;border:1px solid #41524a!important;border-radius:24px!important;box-shadow:0 36px 110px #03080888;background:#0c1918;color:var(--paper);padding:clamp(28px,3.3vw,54px);scrollbar-width:thin;scrollbar-color:#465951 transparent}
+body.studio dialog[open]::backdrop{background:rgba(3,11,11,.75);backdrop-filter:blur(9px)}
+body.studio dialog[open] :is(.plans-close,.tour-close){box-sizing:border-box;display:grid!important;place-items:center;position:absolute;top:18px;right:18px;width:42px!important;height:42px!important;min-height:42px;border-radius:50%;border:1px solid var(--hair);color:var(--paper);background:#172725;padding:0!important;z-index:5;transition:background .2s}
+body.studio dialog[open] :is(.plans-close,.tour-close):hover{background:#32433c;transform:none!important}
+body.studio dialog[open] :is(.plans-close,.tour-close):before,body.studio dialog[open] :is(.plans-close,.tour-close):after{content:none!important}
+body.studio dialog[open] .eyebrow{margin:0 46px 18px 0!important;color:var(--lime)!important;font:500 11px/1.6 'DM Mono',monospace!important;letter-spacing:.12em}
+body.studio dialog[open] :is(h2,.program-sub){font:600 clamp(36px,4vw,62px)/1.07 Manrope,sans-serif!important;letter-spacing:-.055em!important;text-transform:none!important;margin:0 0 18px;color:var(--paper);overflow-wrap:anywhere}
+body.studio dialog[open] :is(h2,.program-sub) em{font:italic 500 1em/1.06 'Playfair Display',Georgia,serif!important;letter-spacing:-.042em}
+body.studio dialog[open] :is(.plans-note,.program-desc,.contact-copy,.plan-note,.plans-confirmation-copy){color:#b9c9c2;font:500 15px/1.6 Manrope,sans-serif;letter-spacing:0;margin:0 0 24px;text-transform:none}
+body.studio dialog[open] :is(.program-get-started,.contact-submit,.plan-join,.plans-continue,.plans-done,.plan-select,.plan-ghost,.program-link-back,.muscle-option,.auth-submit),body.studio .plans-section .plan-select{
+  box-sizing:border-box;display:inline-flex!important;align-items:center!important;justify-content:space-between!important;gap:14px;min-height:50px;height:auto;min-width:0;max-width:100%;padding:14px 20px!important;text-align:left;
+  border-radius:12px!important;border:1px solid transparent;font:700 14px/1.4 Manrope,sans-serif!important;text-transform:none!important;letter-spacing:0!important;
+  background:var(--lime)!important;color:var(--ink)!important;cursor:pointer;transition:background-color .2s,border-color .2s!important
+}
+body.studio dialog[open] .directional-tile>span{color:inherit!important;transform:none!important;position:static!important}
+body.studio dialog[open] :is(.plan-ghost,.program-link-back,.muscle-option){background:#1a2b28!important;border-color:var(--hair)!important;color:var(--paper)!important}
+body.studio dialog[open] :is(.program-get-started,.plan-join,.plans-done){min-width:min(100%,200px)}
+body.studio dialog[open] .program-link-back{justify-content:flex-start!important;padding-left:0!important;border:none!important;background:none!important}
+body.studio dialog[open] .muscle-option{font-size:16px!important;min-height:58px}
+body.studio dialog[open] .muscle-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.studio dialog[open] .muscle-option:is(:hover,:focus-visible){background:#273f34!important;border-color:var(--lime)!important}
+body.studio dialog[open] :is(.program-get-started,.contact-submit,.plan-join,.plans-continue,.plans-done,.plan-select,.auth-submit):hover:not(:disabled){background:#edffac!important}
+body.studio dialog[open] :is(button:disabled){opacity:.53;cursor:not-allowed}
+body.studio dialog[open] .plan-actions{display:flex;flex-wrap:wrap;gap:12px}
+body.studio dialog[open] .field-label{font:500 11px/1.4 'DM Mono',monospace;color:#c1d2c8;letter-spacing:.08em}
+body.studio dialog[open] .field :is(input:not([type=checkbox]),select,textarea){min-height:46px;box-sizing:border-box;min-width:0;font:500 16px/1.4 Manrope,sans-serif!important;letter-spacing:0!important;color:var(--paper);color-scheme:dark}
+body.studio dialog[open] .contact-form{gap:16px}
+body.studio dialog[open] .consent-field{font:500 14px/1.5 Manrope,sans-serif;color:#cedbd3}
+body.studio dialog[open] .contact-submit{width:100%}
+body.studio dialog[open].plans-dialog{width:min(1210px,96vw);padding-bottom:0}
+body.studio .plans-grid .plan-card,body.studio .pt-grid .pt-card{display:flex;flex-direction:column;align-items:stretch;border:1px solid #394d44!important;border-radius:18px!important;padding:clamp(18px,1.6vw,28px)!important;background:#132321!important;color:var(--paper)!important;min-width:0;transition:background .2s,border-color .2s}
+body.studio .plans-grid .plan-card:is(.is-featured,.is-selected),body.studio .pt-grid .pt-card.is-featured{background:#203124!important;border-color:#abca56!important}
+body.studio .plans-grid .plan-card:is(.is-selected,:hover){border-color:var(--lime)!important}
+body.studio .plans-grid .plan-card.is-selected{box-shadow:0 0 0 1px var(--lime)!important}
+body.studio :is(.plans-grid,.pt-grid) .plan-tag{font:500 11px/1.4 'DM Mono',monospace!important;letter-spacing:.1em!important;text-transform:uppercase;color:var(--mint)!important;background:none!important;border:none!important;padding:0!important;position:static!important;transform:none!important;align-self:flex-start}
+body.studio :is(.plans-grid,.pt-grid) :is(.is-featured,.is-selected) .plan-tag{color:var(--lime)!important}
+body.studio :is(.plans-grid,.pt-grid) :is(h3,.plan-name){font:600 clamp(23px,2vw,32px)/1.15 Manrope,sans-serif!important;color:var(--paper)!important;letter-spacing:-.04em!important;margin:16px 0 10px!important}
+body.studio :is(.plans-grid,.pt-grid) :is(.plan-price,.pt-price){display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:0 0 14px!important}
+body.studio :is(.plans-grid,.pt-grid) :is(.plan-price,.pt-price) strong{font:600 clamp(28px,2.65vw,42px)/1.16 Manrope,sans-serif!important;letter-spacing:-.045em!important;color:var(--paper)!important}
+body.studio :is(.plans-grid,.pt-grid) :is(.plan-price,.pt-price) span{font:500 12px/1.5 Manrope,sans-serif!important;letter-spacing:0;color:#b9c9c2!important}
+body.studio :is(.plans-grid,.pt-grid) ul{margin:0 0 20px!important;padding:12px 0 0!important;border-top:1px solid var(--hair)}
+body.studio :is(.plans-grid,.pt-grid) li{font:500 14px/1.45 Manrope,sans-serif!important;letter-spacing:0!important;color:#d2dfd7!important;text-transform:none;margin-bottom:8px}
+body.studio :is(.plans-grid,.pt-grid) li a{color:inherit}
+body.studio :is(.plans-grid,.pt-grid) :is(.plan-select,.pt-book){margin-top:auto!important;width:100%;font-size:14px!important}
+body.studio .plans-grid .plan-card:not(.is-selected) .plan-select{background:#233831!important;color:var(--paper)!important;border-color:#446052!important}
+body.studio .plans-grid .plan-card:not(.is-selected) .plan-select:hover{color:var(--ink)!important;background:var(--lime)!important}
+body.studio .plans-dialog .plans-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;bottom:-1px;z-index:4;background:#0c1918;padding:20px 0;margin-top:20px;border-top:1px solid var(--hair)}
+body.studio .plans-dialog .plans-summary{font:500 12px/1.5 'DM Mono',monospace;letter-spacing:.04em;color:#d2dfd7}
+body.studio .plans-dialog .plans-continue{min-width:232px}
+
+body.studio dialog[open] .directional-tile::before,body.studio dialog[open] .directional-tile::after,body.studio .plans-section .plan-select::after{content:none!important;display:none!important}
+body.studio dialog#plans-dialog[open]{padding-bottom:0!important}
+body.studio dialog[open] :is(input:not([type=checkbox]),select):focus-visible{outline:0!important;box-shadow:0 2px var(--lime)!important;background-color:#162822!important}
+body.studio dialog[open] :is(.program-get-started,.muscle-option,.plan-select,.plans-continue,.contact-submit):hover:not(:disabled){background:var(--lime)!important;color:var(--ink)!important}
+
+.page-about{--cover:url(assets/memory-6am-crew.webp)}
+.page-membership{--cover:url(assets/facility-strength.webp)}
+.page-personal-training{--cover:url(assets/memory-coach-corner.webp)}
+.page-weight-loss{--cover:url(assets/pillar-conditioning.webp)}
+.page-muscle-building{--cover:url(assets/pillar-strength.webp)}
+body.studio:not(.workspace,.page-privacy) .about-hero{isolation:isolate;position:relative;overflow:hidden;background:#071615!important;padding:clamp(144px,12vw,216px) var(--gutter) clamp(64px,7vw,132px)!important}
+body.studio:not(.workspace,.page-privacy) .about-hero::before{content:"";position:absolute;inset:0 0 0 34%;background:linear-gradient(90deg,#071615,rgba(7,22,21,.68) 32%,transparent 80%),linear-gradient(#07161570,transparent,#0716154a),var(--cover,url(assets/gym-hero.webp)) center/cover;z-index:-1}
+body.studio .about-hero .about-hero-title{font-size:clamp(52px,8vw,148px)!important;line-height:1.02!important}
+body.studio.workspace{background:radial-gradient(ellipse at 18% 0%,#1a3229,transparent 640px),#081312!important}
+body.studio.workspace .about-hero{background:transparent!important}
+body.studio.workspace :is(.adm-stats,.coach-stats,.pf-stats)>*{border:1px solid #ffffff18!important;background:linear-gradient(145deg,#192c29,#0e201e)!important;border-radius:16px!important;box-shadow:0 10px 24px #0002}
+body.studio.workspace :is(.adm-stats,.coach-stats,.pf-stats)>:first-child{background:linear-gradient(130deg,#31472a,#152b23)!important;border-color:#dafa613b!important}
+body.studio.workspace :is(#admin-sub,#pf-sub,#coach-sub){color:#bfd1c6!important;font:500 14px/1.55 Manrope,sans-serif!important;text-transform:none!important;letter-spacing:0!important}
+body.studio.workspace :is(button,a):focus-visible{outline:2px solid var(--lime)!important;outline-offset:2px}
+@media(max-width:760px){
+ body.studio .site-header{height:68px!important;gap:6px!important;padding-inline:16px!important}
+ body.studio .site-header .tour-launch{min-height:40px!important;font-size:12px!important;padding:8px 12px!important}
+ body.studio .hero.gym-hero h1{font-size:clamp(52px,18vw,84px)!important;margin-bottom:20px!important}
+ body.studio .hero.gym-hero .eyebrow{font-size:10px!important;letter-spacing:.1em!important}
+ body.studio:not(.workspace,.page-privacy) .about-hero::before{inset:0;background:linear-gradient(0deg,#071615 2%,#071615cb 48%,#07161542),var(--cover,url(assets/gym-hero.webp)) center/cover}
+ body.studio .about-hero .about-hero-title{font-size:clamp(42px,12vw,76px)!important}
+ body.studio dialog[open] .muscle-list{grid-template-columns:1fr;gap:8px}
+ body.studio dialog[open] .muscle-list .muscle-option{padding:11px 14px!important;min-height:46px!important}
+ body.studio dialog[open] .plan-actions>*{width:100%!important;justify-content:space-between!important}
+ body.studio dialog[open] .plans-footer{bottom:0;padding:14px 0 max(14px,env(safe-area-inset-bottom));gap:10px}
+ body.studio dialog[open] .plans-continue{min-width:0;width:100%}
+}
+@media(max-width:380px){
+ body.studio .hero-actions{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}
+ body.studio .hero-actions>*{width:100%!important;min-height:46px!important}
+ body.studio .site-header .tour-launch .move-icon{display:none!important}
+}
+
+@media(max-width:380px){body.studio .hero.gym-hero .eyebrow{font-size:9px!important;letter-spacing:.05em!important}}
