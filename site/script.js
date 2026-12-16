@@ -37,9 +37,17 @@ const tour = (() => {
       const u=users[email]={...account(name,email,'member',age),assignedCoach:coach};
       const plan=['3 months','Monthly','6 months','12 months'][i%4];
       if(i<22) activate(u,plan,i===1?-27:i===5?-25:-Math.min(age,(i%11)+2));
-      const visits=Array.from({length:Math.min(age,7+i%8)},(_,j)=>({at:date(-(j*2+i%4)),method:'desk'})).reverse();
+      const visits=Array.from({length:Math.min(Math.floor(age/2),7+i%8)},(_,j)=>({at:date(-(j*2+(i===0?1:(i*3+Math.floor(i/4))%4))),method:'desk'})).reverse();
+      visits.forEach((v,j)=>{
+        if(visitDay(v.at)===visitDay()){
+          v.at=new Date(Math.max(Date.now()-((i*11)%60)*60000,Date.parse(visitDay()+'T00:00:00+05:30'))).toISOString();
+        }else{
+          v.at=new Date(visitDay(v.at)+'T'+['07:30','17:15','08:00','18:30'][(i+j)%4]+':00+05:30').toISOString();
+          v.out=new Date(Date.parse(v.at)+(45+j%4*10)*60000).toISOString();
+        }
+      });
       const profile={age:27,height:168,weight:64,target:66,sex:'female',goal:'build',days:4,diet:'veg',experience:'intermediate'};
-      Object.assign(u,{visits,checkins:visits.map(v=>new Date(v.at).toLocaleDateString('en-CA')),checkinCount:visits.length,
+      Object.assign(u,{visits,checkins:visits.map(v=>visitDay(v.at)),checkinCount:0,
         goals:[{id:'squat',title:'Back squat',current:55+i,target:80,unit:'kg'}],sessions:[],threads:{},coachNotes:[],notifs:[]});
       if (i<6 && new Date(date(1+i)).getDay()!==0) u.sessions.push({id:'session'+i,date:day(1+i),time:i===0?'16:00':'09:00',type:'Personal training',coach,status:i===4?'requested':'scheduled'});
       if(!i)Object.assign(u,{profile:{...profile,...generateMemberPlan(profile)},onboarded:true,goalsSeeded:true,mainGoal:{type:'build',start:62,target:66},
@@ -56,7 +64,7 @@ const tour = (() => {
     const users=readUsers(),email=role==='member'?previewStore.getItem('focus')||member:presets[role];
     previewStore.setItem('onyx-session',users[email]?.role===role?email:presets[role]);
   };
-  const jump=role=>{choose(role);location.href=paths[role]+'?v=7d58461975c1'};
+  const jump=role=>{choose(role);location.href=paths[role]+'?v=c3944044d939'};
   const api=async(url,opts={})=>{
     const uri=new URL(url,'https://example.invalid'),path=uri.pathname,route=path.split('/').pop(),method=opts.method||'GET';
     const input=opts.body?JSON.parse(opts.body):{}, actor=currentUser(), users=readUsers();
@@ -863,14 +871,16 @@ const verifyPassword = async (record, password) => {
   }
   return safeEqual(record.pass, await legacyHash(password));   // legacy record
 };
-const readUsers = () => { try { return JSON.parse(previewStore.getItem(USERS_KEY) || '{}'); } catch { return {}; } };
+const readUsers = () => { try { const users=JSON.parse(previewStore.getItem(USERS_KEY)||'{}');
+  for(const u of Object.values(users))if(u.role==='member')reconcileVisits(u);
+  return users; } catch { return {}; } };
 const writeUsers = users => previewStore.setItem(USERS_KEY, JSON.stringify(users));
 const currentUser = () => {
   const email = previewStore.getItem(SESSION_KEY);
   const users = readUsers();
   return email && users[email]?.supabaseId && users[email]?.supabaseToken ? users[email] : null;
 };
-const endSession=()=>{previewStore.removeItem(SESSION_KEY);location.href='index.html?v=7d58461975c1#demo';};
+const endSession=()=>{previewStore.removeItem(SESSION_KEY);location.href='index.html?v=c3944044d939#demo';};
 const saveCurrentUser = record => {
   const users = readUsers();
   const prev = users[record.email] || {};
@@ -882,6 +892,8 @@ const saveCurrentUser = record => {
   } else if (prev.supabaseRefreshToken && !record.supabaseRefreshToken) {
     record.supabaseRefreshToken = prev.supabaseRefreshToken;
   }
+  // A form opened before a visit must not overwrite the newer attendance record.
+  if(prev.visits){record.visits=prev.visits;record.checkins=prev.checkins;}
   users[record.email] = record;
   writeUsers(users);
   return syncRecordToSupabase(record, prev);
@@ -1100,14 +1112,14 @@ const handlePostAuth = (user, opts = {}) => {
     if (!document.body.classList.contains('admin-page')) {
       // If on profile or trainer page, or coming from index with ?redirect, go to admin
       if (document.body.classList.contains('profile-page') || document.body.classList.contains('coach-page') || isSignup) {
-        window.location.href = 'admin.html?v=7d58461975c1';
+        window.location.href = 'admin.html?v=c3944044d939';
         return;
       }
     }
   } else if (role === 'trainer') {
     if (!document.body.classList.contains('coach-page') && !document.body.classList.contains('admin-page')) {
       if (document.body.classList.contains('profile-page') || isSignup) {
-        window.location.href = 'trainers.html?v=7d58461975c1';
+        window.location.href = 'trainers.html?v=c3944044d939';
         return;
       }
     }
@@ -1331,14 +1343,14 @@ const routeByRole = user => {
   if ((role === 'admin' || role === 'manager') && !onAdmin) {
     // Avoid redirect loop from index — only auto-route when coming from auth or profile/coach pages
     if (onProfile || onCoach || window.location.pathname.includes('profile.html') || window.location.pathname.includes('trainers.html')) {
-      window.location.href = 'admin.html?v=7d58461975c1';
+      window.location.href = 'admin.html?v=c3944044d939';
     }
   } else if (role === 'trainer' && !onCoach && !onAdmin) {
     if (onProfile) {
-      window.location.href = 'trainers.html?v=7d58461975c1';
+      window.location.href = 'trainers.html?v=c3944044d939';
     }
   } else if (role === 'member' && (onAdmin || onCoach)) {
-    window.location.href = 'profile.html?v=7d58461975c1';
+    window.location.href = 'profile.html?v=c3944044d939';
   }
 };
 
@@ -1359,17 +1371,178 @@ const planMonths = plan => {
 };
 const addMonths = (date, n) => { const d = new Date(date); d.setMonth(d.getMonth() + n); return d; };
 
+// One attendance day per member in Kharar. All views derive their counts from visits.
+const clubZone = 'Asia/Kolkata';
+const clubDateFormat = new Intl.DateTimeFormat('sv-SE',{timeZone:clubZone});
+const visitDay = (at=Date.now()) => clubDateFormat.format(new Date(at));
+const clubClock = (at=Date.now()) => new Date(new Date(at).getTime()+19800000);
+const visitTime = at => new Date(at).toLocaleTimeString('en-IN',{timeZone:clubZone,hour:'numeric',minute:'2-digit'});
+const visitLabel = at => new Date(at).toLocaleDateString('en-IN',{timeZone:clubZone,day:'numeric',month:'short',year:'numeric'});
+const visitDaysAgo = n => visitDay(Date.now()-n*86400000);
+const visitMethods = {desk:'Front desk',manual:'Member',reception:'Front desk',trainer:'Trainer',code:'Pass code',qr:'QR pass',geo:'Location',nfc:'NFC',pt:'Training session'};
+function reconcileVisits(u){
+  const unique=new Map();
+  const source=Array.isArray(u.visits)?u.visits:(u.checkins||[]).map(d=>({at:d+'T12:00:00+05:30',method:'manual'}));
+  for(const v of source.filter(v=>v && Number.isFinite(Date.parse(v.at)) && Date.parse(v.at)<=Date.now()).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))){
+    const key=visitDay(v.at);
+    if(!unique.has(key))unique.set(key,v);
+  }
+  u.visits=[...unique.values()];
+  u.checkins=[...unique.keys()];
+  return u;
+}
+function visitBlock(u){
+  if(!u || !isMember(u))return 'Member account required';
+  if(u.suspended)return 'Account suspended';
+  if(!u.plan)return 'No active plan';
+  if(u.pendingPayment || u.membershipStatus==='pending')return 'Payment pending';
+  if(u.expiresAt && !(Date.parse(u.expiresAt)>Date.now()))return 'Plan expired';
+  if(u.activatedAt && !(Date.parse(u.activatedAt)<=Date.now()))return 'Plan not started';
+  if(u.membershipStatus && u.membershipStatus!=='active')return 'Inactive plan';
+  return '';
+}
+const todayVisit = u => u.visits?.find(v=>visitDay(v.at)===visitDay());
+const visitState = u => {
+  const v=todayVisit(u);
+  return v ? v.out?'Checked out':'Checked in' : visitBlock(u)||'Ready to check in';
+};
+function visitAction(email,action,method,proof=''){
+  const users=readUsers(), actor=currentUser(),u=users[email];
+  const fail=message=>({error:true,message});
+  if(!actor || !u || !isMember(u) || actor.suspended)return fail('Account unavailable');
+  const own=isMember(actor)&&actor.email===email;
+  const staff=canAccessAdmin(actor)||(isTrainerStrict(actor)&&u.assignedCoach===actor.email);
+  if(!own&&!staff)return fail('You cannot manage this member.');
+  const v=todayVisit(u);
+  if(action==='out'){
+    if(!v||v.out)return fail('There is no open visit today.');
+    v.out=new Date().toISOString();
+  }else{
+    if(action!=='in')return fail('Unknown action');
+    if(v)return fail('Attendance already recorded today.');
+    if(visitBlock(u))return fail(visitBlock(u));
+    if(own)method='manual';
+    else if(proof){
+      if(!u.passSecret || !u.memberId)return fail('Open the member pass first.');
+      const ok=[slotNow(),slotNow()-1].some(s=>proof===passCode(u,s)||proof===qrPayload(u,s));
+      if(!ok)return fail('Invalid or expired pass. Try the latest code.');
+      method=proof.startsWith('O1.')?'qr':'code';
+    }else if(method!=='pt')method=isTrainerStrict(actor)?'trainer':'desk';
+    u.visits.push({at:new Date().toISOString(),method});
+    reconcileVisits(u);
+  }
+  try{writeUsers(users)}catch{return fail('Visit could not be saved. Check browser storage and retry.')}
+  return {user:u,message:action==='in'?'Checked in':'Checked out'};
+}
+function renderRegister(anchor,roster,refresh){
+  const target=document.getElementById(anchor);
+  if(!target)return;
+  let panel=document.getElementById('club-register');
+  if(!panel){
+    panel=document.createElement('details');
+    panel.id='club-register';
+    panel.innerHTML='<summary><span>Attendance desk</span><small></small></summary><div class="reg-tools"><input type="search" aria-label="Find a member by name or pass ID" placeholder="Name or pass ID"><select aria-label="Attendance status"><option value="">All members</option><option>Checked in</option><option>Checked out</option><option>Ready to check in</option></select><input type="date" aria-label="View visits by club date"></div><p class="reg-note">Today · India time · One visit per member. Use a member pass or record a staff check-in.</p><div class="reg-feedback" role="status"></div><div class="reg-rows"></div>';
+    target.after(panel);
+  }
+  const field=panel.querySelector('input'), filter=panel.querySelector('select'), rows=panel.querySelector('.reg-rows'), feedback=panel.querySelector('[role=status]');
+  const directory=readUsers();
+  const members=roster.map(m=>directory[m.email]).filter(Boolean);
+  const calendar=panel.querySelector('input[type=date]');
+  if(!calendar.value||calendar.value===calendar.max)calendar.value=visitDay();
+  calendar.max=visitDay();
+  const count=members.filter(todayVisit).length;
+  panel.querySelector('small').textContent=members.filter(m=>{const v=todayVisit(m);return v&&!v.out}).length+' inside · '+count+' visits today';
+  function draw(){
+    const q=field.value.trim().toLowerCase();
+    const date=calendar.value||visitDay();
+    const history=date!==visitDay();
+    filter.disabled=history;
+    panel.querySelector('.reg-note').textContent=history?'Visit history · India time · Read only':'Today · India time · One visit per member. Use a member pass or record a staff check-in.';
+    const relevant=m=>m.visits.find(v=>visitDay(v.at)===date);
+    const matches=members.filter(m=>(history?!!relevant(m):!filter.value||filter.value===visitState(m))&&[m.name,m.memberId].some(x=>x?.toLowerCase().includes(q)));
+    rows.innerHTML=matches.map(m=>{
+      const v=relevant(m),status=history?'Visited':visitState(m);
+      return '<div class="reg-row"><div><strong>'+esc(m.name)+'</strong><small>'+esc(status)+(v?' · '+visitTime(v.at)+(v.out?' – '+visitTime(v.out):'')+' · '+esc(visitMethods[v.method]||'Visit'):'')+'</small></div>'+
+        (history||v?.out||(!v&&visitBlock(m))?'':'<button type="button" data-visit="'+esc(m.email)+'" data-direction="'+(v?'out':'in')+'">'+(v?'Check out':'Check in')+'</button>')+'</div>';
+    }).join('')||'<p class="reg-note">No matching members.</p>';
+  }
+  field.oninput=filter.onchange=calendar.onchange=()=>{feedback.textContent="";draw()};
+  rows.onclick=event=>{
+    const btn=event.target.closest('[data-visit]');if(!btn)return;
+    const m=getMember(btn.dataset.visit),action=btn.dataset.direction;
+    if(!m)return;
+    const selectedDay=visitDay();
+    const dialog=document.createElement('dialog');
+    dialog.className='visit-confirm';
+    dialog.setAttribute('aria-label','Confirm attendance');
+    dialog.innerHTML='<form><small>Attendance desk · Demo</small><h2>'+esc(m.name)+'</h2><p>'+esc(m.plan||'')+' · '+esc(visitState(m))+'</p>'+
+      (action==='in'&&m.passSecret?'<label>Optional pass code or QR text<input maxlength="80" autocomplete="off" placeholder="Leave blank for staff check-in"></label>':'')+
+      '<p role="status"></p><div><button type="button">Cancel</button><button type="submit">Confirm check-'+action+'</button></div></form>';
+    document.body.append(dialog);
+    dialog.onclose=()=>dialog.remove();
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      if(selectedDay!==visitDay()){dialog.close();refresh();feedback.textContent='The club date changed. Select a member again.';return}
+      const res=visitAction(m.email,action,'desk',dialog.querySelector('input')?.value.trim()||'');
+      if(res.error){dialog.querySelector('[role=status]').textContent=res.message;return}
+      dialog.close();
+      feedback.textContent=m.name+' · '+res.message+' at '+visitTime(Date.now());
+      refresh();
+    };
+    dialog.showModal();
+  };
+  draw();
+}
+const cyrb53 = (str, seed = 0) => {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+};
+const slotNow = () => Math.floor(Date.now() / 30000);
+const memberPass = user => {
+  if (!user.memberId || !user.passSecret) {
+    const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const pick = n => {
+      const buf = new Uint32Array(n);
+      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+      else for (let i = 0; i < n; i++) buf[i] = Math.floor(Math.random() * 4294967296);
+      return buf;
+    };
+    let id = '';
+    pick(6).forEach(v => { id += abc[v % abc.length]; });
+    let secret = '';
+    pick(4).forEach(v => { secret += v.toString(16).padStart(8, '0'); });
+    user.memberId = 'ONYX-' + id;
+    user.passSecret = secret;
+    saveCurrentUser(user);
+  }
+  return user;
+};
+const passCode = (user, slot) => {
+  const s = slot === undefined ? slotNow() : slot;
+  return String(cyrb53(`${user.passSecret}|${s}`) % 1000000).padStart(6, '0');
+};
+const qrPayload = (user, slot) => {
+  const s = slot === undefined ? slotNow() : slot;
+  return `O1.${user.memberId.slice(5)}.${passCode(user, s)}.${s}`;
+};
+
 const calcStreak = checkins => {
   const set = new Set(checkins || []);
-  const d = new Date();
-  if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
-  let streak = 0;
-  while (set.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
+  let i=set.has(visitDay())?0:1, streak=0;
+  while(set.has(visitDaysAgo(i++)))streak++;
   return streak;
 };
 
 const getMember = email => { const users = readUsers(); return users[email] || null; };
-const saveMember = m => { const users = readUsers(); const prev = users[m.email]; users[m.email] = m; writeUsers(users); return syncRecordToSupabase(m, prev); };
+const saveMember = m => { const users = readUsers(); const prev = users[m.email]; if(prev?.visits){m.visits=prev.visits;m.checkins=prev.checkins} users[m.email] = m; writeUsers(users); return syncRecordToSupabase(m, prev); };
 
 /* Diet targets: trainer plan wins, else assessment template, else sensible default. */
 const getDietTargets = user => {
@@ -1447,7 +1620,7 @@ const CHALLENGES = [
   { id: 'workouts50', emoji: '⚒️', name: 'Half Century', desc: 'Complete 50 workouts.', target: 50, reward: 150, prog: u => Object.keys(u.workoutDone || {}).length },
   { id: 'goal100', emoji: '🎯', name: 'Goal Crusher', desc: 'Reach your weight goal.', target: 100, reward: 150, prog: u => weightGoalPct(u) },
   { id: 'transform4', emoji: '📸', name: 'Transformation', desc: 'Log 4 weekly check-ins.', target: 4, reward: 120, prog: u => u.checkinCount || 0 },
-  { id: 'early5', emoji: '🌅', name: 'Early Bird', desc: '5 check-ins before 8 AM.', target: 5, reward: 70, prog: u => (u.visits || []).filter(v => new Date(v.at).getHours() < 8).length }
+  { id: 'early5', emoji: '🌅', name: 'Early Bird', desc: '5 check-ins before 8 AM.', target: 5, reward: 70, prog: u => (u.visits || []).filter(v => clubClock(v.at).getUTCHours() < 8).length }
 ];
 const pointsOf = u => {
   if (!u) return 0;
@@ -1805,7 +1978,7 @@ window.addEventListener('DOMContentLoaded', () => {
     endSession();
     for (const store of [previewStore, previewStore]) {
       Object.keys(store).filter(key => /^onyx[-_]/i.test(key)).forEach(key => store.removeItem(key));
-    } window.location.href = 'index.html?v=7d58461975c1';
+    } window.location.href = 'index.html?v=c3944044d939';
   });
 })();
 
@@ -2151,7 +2324,7 @@ window.addEventListener('DOMContentLoaded', () => {
 /* ---------------------------------------------------------------------------
    IN-PAGE PLAN BUTTONS — open the plans dialog in place.
    Pages that list the plans in the page body (membership.html) used to render
-   "Start monthly" as <a href="index.html?v=7d58461975c1#membership">: a round trip back to the
+   "Start monthly" as <a href="index.html?v=c3944044d939#membership">: a round trip back to the
    home page that also threw away the plan the visitor had just picked. Those
    are now real buttons that open #plans-dialog on the CURRENT page with that
    plan already selected, so the next tap is Continue -> secure payment.
@@ -2170,7 +2343,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!dialogCards.length) {
     pageCards.forEach(card => {
       const button = card.querySelector('.plan-select');
-      if (button) button.addEventListener('click', () => { window.location.assign('index.html?v=7d58461975c1#membership'); });
+      if (button) button.addEventListener('click', () => { window.location.assign('index.html?v=c3944044d939#membership'); });
     });
     return;
   }
@@ -2357,7 +2530,7 @@ function startTour(){
     button('trainer','Trainer dashboard','Confirm bookings and assign training plans')+
     button('admin','Owner dashboard','Manage members, trial leads and reports')+
     button('register','Try registration','Create a sample account and activate a plan',true)+
-    '<div class="tour-foot"><a href="index.html?v=7d58461975c1">Visit website</a><button data-tour="reset">Reset demo</button></div>');
+    '<div class="tour-foot"><a href="index.html?v=c3944044d939">Visit website</a><button data-tour="reset">Reset demo</button></div>');
   const register=()=>show('New member','Join the club','Try the signup experience with a sample name. No password or email is needed.',
     '<form id="tour-signup"><label>Sample member name<input name="name" required minlength="2" maxlength="38" value="Sam Taylor" autocomplete="off"></label><button type="submit" class="tour-row primary"><b>Create demo account</b><svg aria-hidden="true" class="move-icon next" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12H20M13 5l7 7-7 7"/></svg></button></form><button data-tour="menu" class="tour-link">Back to roles</button>');
   const offer=()=>show('Registration complete','Choose a plan','Your sample account is ready. Pick a plan to preview checkout or explore the free dashboard.',
@@ -2391,7 +2564,7 @@ function startTour(){
     if(action==='pay')return pay();
     if(action.startsWith('buy:'))return checkout(action.slice(4));
     if(action==='reset')return show('Fresh start','Reset this demo?','This clears only the sample activity in this tab.',button('restore','Restore sample club','Start a fresh tour',true)+button('menu','Go back','Keep my changes'));
-    if(action==='restore'){previewStore.clear();location.href='index.html?v=7d58461975c1';}
+    if(action==='restore'){previewStore.clear();location.href='index.html?v=c3944044d939';}
   };
   box.addEventListener('submit',e=>{
     if(e.target.id!=='tour-signup')return;
@@ -2424,3 +2597,77 @@ function startTour(){
   if(location.hash==='#join')register();
 }
 startTour();
+
+// The next class follows the displayed timetable in club time, including Sundays.
+function showNextClass(){
+  const name=document.querySelector('#next-name');
+  if(!name)return;
+  const now=clubClock();
+  const hhmm=now.toISOString().slice(11,16);
+  for(let ahead=0;ahead<=7;ahead++){
+    const day=new Date(now.getTime()+ahead*86400000);
+    if(!day.getUTCDay())continue;
+    for(const row of document.querySelectorAll('.schedule-row')){
+      const time=row.children[0].textContent.trim();
+      if(!ahead&&time<=hhmm)continue;
+      const button=row.children[day.getUTCDay()]?.querySelector('.class-book');
+      if(!button)continue;
+      const weekday=ahead===0?'Today':ahead===1?'Tomorrow':day.toLocaleDateString('en-IN',{weekday:'long',timeZone:'UTC'});
+      name.textContent=button.firstChild.textContent.trim();
+      document.querySelector('#next-time').textContent=weekday+' · '+time;
+      return;
+    }
+  }
+}
+if(document.querySelector('#next-name')){showNextClass();setInterval(showNextClass,30000)}
+
+(()=>{
+  if(document.body.classList.contains('workspace'))return;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const header=document.querySelector('.site-header');
+  if(!header)return;
+  const hero=document.querySelector('.gym-hero');
+  const meter=document.createElement('div');
+  meter.className='scroll-meter';
+  header.append(meter);
+  const links=[...header.querySelectorAll('nav a[href^="#"]')].map(a=>[a,document.getElementById(a.hash.slice(1))]).filter(([,s])=>s);
+  const steps=[...document.querySelectorAll('.first-steps li')];
+  const counter=document.querySelector('.chapter-count');
+  let frame=0,chapter=-1;
+  function render(){
+    frame=0;
+    const y=Math.max(0,scrollY),vh=innerHeight;
+    const progress=Math.min(1,y/Math.max(1,document.documentElement.scrollHeight-vh));
+    const current=links.filter(([,s])=>s.getBoundingClientRect().top<vh*.38).pop();
+    const idx=steps.reduce((n,el,i)=>el.getBoundingClientRect().top<vh*.61?i:n,0);
+    header.classList.toggle('over-photo',!!hero && y<45);
+    meter.style.transform='scaleX('+progress+')';
+    links.forEach(([a])=>a.classList.toggle('current-section',current?.[0]===a));
+    if(hero && y<vh*1.5 && !reduce.matches)hero.style.setProperty('--drift',Math.min(y*.16,160)+'px');
+    if(counter&&idx!==chapter){
+      chapter=idx;
+      steps.forEach((el,i)=>el.classList.toggle('current-step',idx===i));
+      counter.textContent='0'+(idx+1)+' / 03';
+      counter.parentElement.dataset.chapter=idx;
+    }
+  }
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(render)};
+  addEventListener('scroll',schedule,{passive:true});
+  addEventListener('resize',schedule);
+  addEventListener('pageshow',schedule);
+  render();
+  if(reduce.matches||!('IntersectionObserver' in window))return;
+  const observer=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){
+      entry.target.classList.remove('await-entry');observer.unobserve(entry.target);
+    }
+  },{rootMargin:'0px 0px -4% 0px'});
+  const items=document.querySelectorAll('main section:not(.hero) h2,.manifesto-copy,.facility-card,.pillar,.trainer-card,.memory-card,.first-steps li,.plan-card,.pt-card,.membership-grid');
+  items.forEach(el=>{
+    if(el.getBoundingClientRect().top<innerHeight||el.closest('dialog,.pillar,.trainer-card')!==null&&el.matches('h2'))return;
+    const index=[...el.parentNode.children].indexOf(el);
+    el.style.setProperty('--delay',Math.min(index,3)*65+'ms');
+    el.classList.add('enter-motion','await-entry');
+    observer.observe(el);
+  });
+})();

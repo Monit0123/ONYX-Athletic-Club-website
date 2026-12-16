@@ -91,7 +91,7 @@ const writeLeadRemote = async (method, pathSuffix = '', body = null) => {
 };
 const isTestAccount = m => /^(onyx-e2e-(member|trainer)-[a-f0-9]{10}@example\.invalid|onyx-checkout-[a-f0-9]{12}@example\.invalid|onyx-qa-5a83b22c@example\.com)$/i.test(m.email);
 const isTestLead = l => /TEST DO NOT CALL 5a83b22c/i.test(l.name);
-const memberActive = m => !!m.plan && !m.suspended && !m.pendingPayment && !['expired','cancelled','pending','inactive'].includes(m.membershipStatus) && (!m.expiresAt || Date.parse(m.expiresAt) > Date.now());
+const memberActive = m => !visitBlock(m);
 const daysLeft = m => {
   if (!m.plan || !m.expiresAt) return null;
   return Math.ceil((new Date(m.expiresAt) - Date.now()) / 86400000);
@@ -158,6 +158,7 @@ const adminRoster = () => {
         ? (existing.pendingPayment || local.pendingPayment || null)
         : null,
       assignedCoach: existing.assignedCoach || null,
+      suspended: !!local.suspended,
       visits: local.visits || [],
       checkins: local.checkins || [],
       goals: local.goals || [],
@@ -251,9 +252,9 @@ const renderAdmin = () => {
     } else {
       const r = roleOf(user);
       if (r === 'member') {
-        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the control center is not available. <a href="profile.html?v=7d58461975c1">Go to your member dashboard</a>.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
+        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the control center is not available. <a href="profile.html?v=c3944044d939">Go to your member dashboard</a>.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
       } else if (r === 'trainer') {
-        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — trainer account. Trainers use <a href="trainers.html?v=7d58461975c1">Coach Dashboard</a>. Admin access requires manager/admin role.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
+        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — trainer account. Trainers use <a href="trainers.html?v=c3944044d939">Coach Dashboard</a>. Admin access requires manager/admin role.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
       } else {
         box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — role ${esc(r)}. The control center needs an owner or manager account.</p>`;
       }
@@ -306,7 +307,8 @@ const renderAdmin = () => {
   const pending = members.filter(m => m.pendingPayment).reduce((a, m) => a + planPrice((m.pendingPayment || {}).plan), 0);
   const new30 = members.filter(m => m.createdAt && (Date.now() - new Date(m.createdAt)) / 86400000 <= 30).length;
   const expiring = members.filter(m => { const d = daysLeft(m); return d !== null && d >= 0 && d <= 7; }).length;
-  const todayAtt = members.reduce((a, m) => a + (m.visits || []).filter(v => v.at && dayKey(new Date(v.at)) === today).length, 0);
+  const todayAtt=members.filter(todayVisit).length;
+  renderRegister('admin-stats',members,refreshAdmin);
   document.getElementById('admin-stats').innerHTML = [
     [inr(revenue), 'VALUE OF ACTIVE PLANS'], [inr(pending), 'PENDING PAYMENTS'],
     [active.length, 'ACTIVE MEMBERS'], [new30, 'NEW · 30 DAYS'],
@@ -386,7 +388,7 @@ const renderMemberPanel = () => {
   const users = readUsers();
   const coachName = m.assignedCoach && users[m.assignedCoach] ? users[m.assignedCoach].name : '—';
   const visits = m.visits || [];
-  const last = visits.length ? fmtDate(visits[visits.length - 1].at) : 'Never';
+  const last = visits.length ? visitLabel(visits[visits.length - 1].at) : 'Never';
   const pend = m.pendingPayment;
   const currentRole = roleOf(m);
   const shared = m._adminSource === 'supabase' || m._adminSource === 'hybrid';
@@ -901,7 +903,7 @@ const renderAdminStaff = () => {
     `<tr><td>Owner</td><td>Everything — all tabs, delete, billing</td></tr>` +
     `<tr><td>Manager</td><td>Members, reminders, inventory, reports (no delete, no staff)</td></tr>` +
     `<tr><td>Trainer</td><td>Own clients, programs, diet, sessions (trainer dashboard)</td></tr>` +
-    `<tr><td>Receptionist</td><td>Front-desk check-in via staff PIN (no login needed)</td></tr></table></div>` +
+    `<tr><td>Receptionist</td><td>Attendance is managed by signed-in trainers and managers</td></tr></table></div>` +
     (load.length ? `<div class="perm-table"><strong>TRAINER LOAD (LIVE)</strong><table><tr><th>COACH</th><th>CLIENTS</th><th>SESSIONS</th><th>CLIENT VALUE</th></tr>` +
       load.map(t => `<tr><td>${esc(t.name)}</td><td>${t.clients}</td><td>${t.done} done · ${t.sched} upcoming</td><td>${inr(t.value)}</td></tr>`).join('') + `</table></div>` : '') +
     (staff.length ? staff.map(s => {
@@ -1025,12 +1027,12 @@ const renderAdminReports = () => {
   const byDay = {};
   let total = 0;
   members.forEach(m => (m.visits || []).forEach(v => {
-    const d = new Date(v.at);
-    if (Number.isNaN(d) || !inPeriod(v.at)) return;
+    const d = clubClock(v.at);
+    if (!Number.isFinite(d.getTime()) || (since!==null&&visitDay(v.at)<visitDaysAgo(Number(reportPeriod())-1))) return;
     total++;
-    hours[d.getHours()]++;
-    wdays[d.getDay()]++;
-    const k = String(v.at).slice(0, 10);
+    hours[d.getUTCHours()]++;
+    wdays[d.getUTCDay()]++;
+    const k = visitDay(v.at);
     byDay[k] = (byDay[k] || 0) + 1;
   }));
   const wdNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -1287,3 +1289,5 @@ ${f.a}`).join('\n\n') : '';
     }
   });
 })();
+let deskDay=visitDay();
+setInterval(()=>{if(deskDay!==visitDay()){deskDay=visitDay();refreshAdmin()}},30000);

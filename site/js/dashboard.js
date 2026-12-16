@@ -76,13 +76,7 @@ const renderProfile = () => {
     const dest = role === 'trainer' ? 'trainers.html' : 'admin.html';
     const destLabel = role === 'trainer' ? 'Coach Dashboard' : 'Admin Control Center';
     roleBanner.innerHTML = `<p style="margin:0;color:var(--muted);font:10px 'DM Mono';letter-spacing:.1em">You are signed in as <strong style="color:var(--paper)">${esc(roleLabel)}</strong>. Use your workspace to manage the club.</p><a href="${dest}" class="program-get-started" style="text-decoration:none"><span>Go to ${destLabel}</span></a>`;
-    const reception = document.getElementById('att-reception');
-    if (reception) {
-      const openDesk = document.createElement('button');
-      openDesk.type = 'button'; openDesk.className = 'today-btn'; openDesk.textContent = 'Open reception';
-      openDesk.onclick = () => reception.click();
-      roleBanner.append(openDesk);
-    }
+
     roleBanner.hidden = false;
     const pendingBanner = document.getElementById('pf-pending');
     if (pendingBanner) pendingBanner.hidden = true;
@@ -369,7 +363,7 @@ const renderToday = user => {
     listEl.innerHTML = '<li>Your training week, diet plan and programs unlock the moment you join.</li>';
     doneBtn.disabled = false;
     doneBtn.textContent = 'View plans';
-    doneBtn.onclick = () => { window.location.href = 'index.html?v=7d58461975c1#membership'; };
+    doneBtn.onclick = () => { window.location.href = 'index.html?v=c3944044d939#membership'; };
   } else {
     const t = todaysSession(user);
     if (!t) {
@@ -394,7 +388,7 @@ const renderToday = user => {
       doneBtn.textContent = done ? 'Done ✓' : 'Mark done';
       doneBtn.onclick = () => {
         user.workoutDone[today] = true;
-        if (!user.checkins.includes(today)) user.checkins.push(today);
+
         saveCurrentUser(user);
         renderToday(user);
       };
@@ -419,27 +413,14 @@ const renderToday = user => {
 
   // Attendance
   const checkins = user.checkins || [];
-  const checked = checkins.includes(today);
   document.getElementById('td-streak').textContent = calcStreak(checkins);
-  const monthPrefix = today.slice(0, 7);
-  document.getElementById('td-month').textContent =
-    `${checkins.filter(d => d.startsWith(monthPrefix)).length} CHECK-INS THIS MONTH · ${checkins.length} ALL TIME`;
-  const dots = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = dayKey(d);
-    dots.push(`<span class="${checkins.includes(key) ? 'is-on' : ''}" title="${key}"></span>`);
-  }
-  document.getElementById('td-dots').innerHTML = dots.join('');
-  const checkinBtn = document.getElementById('td-checkin');
-  checkinBtn.disabled = checked;
-  checkinBtn.textContent = checked ? 'Checked in ✓' : 'Check in at gym';
-  checkinBtn.onclick = () => {
-    if (!user.checkins.includes(today)) user.checkins.push(today);
-    saveCurrentUser(user);
-    renderToday(user);
-  };
+  const month=visitDay().slice(0,7);
+  document.getElementById('td-month').textContent=checkins.filter(d=>d.startsWith(month)).length+' visits this month · '+checkins.length+' all time';
+  document.getElementById('td-dots').innerHTML=Array.from({length:14},(_,i)=>{
+    const key=visitDaysAgo(13-i);
+    return '<span class="'+(checkins.includes(key)?'is-on':'')+'" title="'+key+'"></span>';
+  }).join('');
+  attendanceControls(user);
 
   // Goals
   const goals = user.goals || [];
@@ -654,7 +635,7 @@ const renderDashboard = user => {
       renderLibrary(user);
     }
     if (btn.dataset.act === 'start') {
-      if (!user.plan) { window.location.href = 'index.html?v=7d58461975c1#membership'; return; }
+      if (!user.plan) { window.location.href = 'index.html?v=c3944044d939#membership'; return; }
       user.activeProgram = { id: program.id, name: program.name, source: program.builtin ? 'library' : 'custom', week: JSON.parse(JSON.stringify(program.week)) };
       saveCurrentUser(user);
       renderProfile();
@@ -1195,12 +1176,7 @@ const openCheckin = (presetWeek, existing) => {
 /* First paint moved to end of file. */
 
 /* ===========================================================================
-   ATTENDANCE SYSTEM — member pass (QR + rotating code), 5 check-in methods,
-   stats, heatmap, 30-day challenge, badges. Demo storage is local; staff PIN
-   and pass codes are demo-grade until the backend replaces them.
-   =========================================================================== */
-ONYX.GYM_LOCATION = ONYX.GYM_LOCATION || { lat: 30.7410, lng: 76.6510, radiusM: 250 }; // TODO: confirm exact gym coords
-
+   Member pass and attendance history. */
 // QR-ENCODER-START
 /* Minimal QR encoder: byte mode, ECC level L, versions 1-2 (auto-select).
    Single data block, capacities 17 / 32 bytes. No dependencies. */
@@ -1323,11 +1299,12 @@ const QR = (() => {
     for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537);
     const bits15 = ((data5 << 10) | rem) ^ 0x5412;
     const bit = i => ((bits15 >> i) & 1) === 1;
-    for (let i = 0; i <= 5; i++) best[8][i] = bit(i);
-    best[8][7] = bit(6); best[8][8] = bit(7); best[7][8] = bit(8);
-    for (let i = 9; i < 15; i++) best[14 - i][8] = bit(i);
-    for (let i = 0; i < 7; i++) best[size - 1 - i][8] = bit(i);
-    for (let i = 7; i < 15; i++) best[8][size - 15 + i] = bit(i);
+    // Both copies of the format bits use [row][column], least significant bit first.
+    for (let i = 0; i <= 5; i++) best[i][8] = bit(i);
+    best[7][8] = bit(6); best[8][8] = bit(7); best[8][7] = bit(8);
+    for (let i = 9; i < 15; i++) best[8][14 - i] = bit(i);
+    for (let i = 0; i < 8; i++) best[8][size - 1 - i] = bit(i);
+    for (let i = 8; i < 15; i++) best[size - 15 + i][8] = bit(i);
     best[4 * version + 9][8] = true;
     return { version, size, mask: bestMask, modules: best, codewords };
   };
@@ -1335,65 +1312,7 @@ const QR = (() => {
 })();
 // QR-ENCODER-END
 
-const cyrb53 = (str, seed = 0) => {
-  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
-};
-const slotNow = () => Math.floor(Date.now() / 30000);
-const memberPass = user => {
-  if (!user.memberId || !user.passSecret) {
-    const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    const pick = n => {
-      const buf = new Uint32Array(n);
-      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
-      else for (let i = 0; i < n; i++) buf[i] = Math.floor(Math.random() * 4294967296);
-      return buf;
-    };
-    let id = '';
-    pick(6).forEach(v => { id += abc[v % abc.length]; });
-    let secret = '';
-    pick(4).forEach(v => { secret += v.toString(16).padStart(8, '0'); });
-    user.memberId = 'ONYX-' + id;
-    user.passSecret = secret;
-    saveCurrentUser(user);
-  }
-  return user;
-};
-const passCode = (user, slot) => {
-  const s = slot === undefined ? slotNow() : slot;
-  return String(cyrb53(`${user.passSecret}|${s}`) % 1000000).padStart(6, '0');
-};
-const qrPayload = (user, slot) => {
-  const s = slot === undefined ? slotNow() : slot;
-  return `O1.${user.memberId.slice(5)}.${passCode(user, s)}.${s}`;
-};
-
-const METHOD_LABELS = { manual: 'Manual', reception: 'Reception', geo: 'GPS', nfc: 'NFC', qr: 'QR scan', code: 'Pass code', pt: 'PT session' };
-
-const doCheckin = (method, targetUser) => {
-  const user = targetUser || currentUser();
-  if (!user) return null;
-  if (user.suspended) return { suspended: true, user };
-  user.visits = user.visits || [];
-  user.checkins = user.checkins || [];
-  const now = new Date();
-  const last = user.visits[user.visits.length - 1];
-  if (last && now - new Date(last.at) < 60000) return { dup: true, visit: last, count: user.visits.length, user };
-  const visit = { at: now.toISOString(), method };
-  user.visits.push(visit);
-  const key = dayKey(now);
-  if (!user.checkins.includes(key)) user.checkins.push(key);
-  saveCurrentUser(user);
-  return { visit, count: user.visits.length, user };
-};
-
+const METHOD_LABELS=visitMethods;
 const maxStreak = checkins => {
   const days = [...new Set(checkins || [])].sort();
   let best = 0, run = 0, prev = null;
@@ -1409,27 +1328,19 @@ const maxStreak = checkins => {
 const attendanceStats = user => {
   const visits = user.visits || [];
   const days = new Set((user.checkins || []).map(d => String(d).slice(0, 10)));
-  const start = new Date(user.activatedAt || user.createdAt || Date.now());
-  start.setHours(0, 0, 0, 0);
-  const elapsed = Math.max(1, Math.floor((Date.now() - start.getTime()) / 86400000) + 1);
-  const pct = Math.min(100, Math.round((days.size / elapsed) * 100));
-  const monthPrefix = dayKey().slice(0, 7);
-  const monthDays = [...days].filter(d => d.startsWith(monthPrefix)).length;
-  const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
-  let challenge = 0;
-  for (let i = 0; i < 30; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    if (days.has(dayKey(d))) challenge++;
-  }
-  return { total: visits.length, distinct: days.size, pct, elapsed, monthDays, daysInMonth, challenge,
-    streak: calcStreak(user.checkins), best: maxStreak(user.checkins) };
+  const start=visitDay(user.createdAt||user.activatedAt||Date.now());
+  const elapsed=Math.max(1,1+Math.round((Date.parse(visitDay())-Date.parse(start))/86400000));
+  const month=visitDay().slice(0,7);
+  const monthDays=[...days].filter(d=>d.startsWith(month)).length;
+  const challenge=[...days].filter(d=>d>=visitDaysAgo(29)).length;
+  const period=Math.min(elapsed,30);
+  return {total:visits.length,distinct:days.size,pct:Math.round(100*challenge/Math.max(period,challenge)),elapsed:period,monthDays,daysInMonth:Number(visitDay().slice(-2)),challenge,streak:calcStreak(user.checkins),best:maxStreak(user.checkins)};
 };
 
 const computeBadges = (user, stats) => {
   const visits = user.visits || [];
-  const early = visits.some(v => new Date(v.at).getHours() < 7);
-  const late = visits.some(v => new Date(v.at).getHours() >= 20);
+  const early = visits.some(v => clubClock(v.at).getUTCHours() < 7);
+  const late = visits.some(v => clubClock(v.at).getUTCHours() >= 20);
   return [
     { id: 'first', name: 'First session', desc: 'Check in once', earned: stats.total >= 1 },
     { id: 'streak7', name: 'Week warrior', desc: '7-day streak', earned: stats.best >= 7 },
@@ -1497,16 +1408,36 @@ const attStatus = (msg, isErr) => {
   el.textContent = msg || '';
   el.classList.toggle('is-err', !!isErr);
 };
-const afterCheckin = (res, method) => {
-  const user = currentUser();
-  if (!res || !user) return;
-  if (res.suspended) { attStatus('Account suspended — please see the front desk.'); return; }
-  if (res.dup) { attStatus(`Already checked in (${METHOD_LABELS[method] || method}). See you on the floor!`); return; }
-  attStatus('');
-  renderAttendance(user);
-  renderToday(user);
-};
-
+function memberVisit(action){
+  const u=currentUser();
+  if(!u)return;
+  const result=visitAction(u.email,action,'manual');
+  const fresh=currentUser();
+  renderToday(fresh);
+  renderAttendance(fresh);
+  attStatus(result.message,result.error);
+  if(typeof renderChallenges==='function')renderChallenges(fresh);
+  document.getElementById('quick-result').textContent=result.error?result.message:result.message+' · '+visitTime(Date.now());
+}
+function attendanceControls(user){
+  const active=todayVisit(user), blocked=visitBlock(user);
+  const state=visitState(user);
+  for(const id of ['att-manual','td-checkin']){
+    const button=document.getElementById(id);
+    if(!button)continue;
+    button.textContent=active?active.out?'Visit complete':'Check out':blocked||'Check in at club';
+    button.disabled=active?!!active.out:!!blocked;
+    button.onclick=()=>memberVisit(active?'out':'in');
+  }
+  document.getElementById('att-state').textContent=state;
+  document.getElementById('att-s-sub').textContent=active?
+    visitTime(active.at)+(active.out?' – '+visitTime(active.out):'')+' · '+(visitMethods[active.method]||'Club visit'):
+    blocked?'Contact the front desk to review your plan.':'One visit per day · All times in IST';
+  document.getElementById('visit-history').innerHTML=user.visits.length?
+    user.visits.slice(-6).reverse().map(v=>'<li><span>'+visitLabel(v.at)+'<small>'+esc(visitMethods[v.method]||'Club visit')+'</small></span><span>'+visitTime(v.at)+(v.out?' – '+visitTime(v.out):'')+'</span></li>').join(''):
+    '<li>Your first visit will appear here.</li>';
+  document.getElementById('pass-valid').textContent=blocked||'Active membership';
+}
 const renderAttendance = user => {
   const section = document.getElementById('profile-attendance');
   if (!section || !user) return;
@@ -1522,48 +1453,22 @@ const renderAttendance = user => {
 
   const stats = attendanceStats(user);
   document.getElementById('st-pct').textContent = `${stats.pct}%`;
-  document.getElementById('st-pct-sub').textContent = `${stats.distinct} OF ${stats.elapsed} DAYS`;
+  document.getElementById('st-pct-sub').textContent = `${stats.challenge} OF ${stats.elapsed} DAYS`;
   document.getElementById('st-streak').textContent = stats.streak;
   document.getElementById('st-best').textContent = `BEST ${stats.best}`;
   document.getElementById('st-total').textContent = stats.total;
-  document.getElementById('st-total-sub').textContent = `ACROSS ${stats.distinct} DAYS`;
+  document.getElementById('st-total-sub').textContent = `ALL TIME`;
   document.getElementById('st-month').textContent = stats.monthDays;
-  document.getElementById('st-month-sub').textContent = `OF ${stats.daysInMonth} DAYS`;
+  document.getElementById('st-month-sub').textContent = `THROUGH ${visitLabel(Date.now()).toUpperCase()}`;
 
-  const success = document.getElementById('att-success');
-  const visits = user.visits || [];
-  const last = visits[visits.length - 1];
-  if (last && dayKey(new Date(last.at)) === dayKey()) {
-    success.hidden = false;
-    const time = new Date(last.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-    document.getElementById('att-s-sub').textContent =
-      `${time} · ${METHOD_LABELS[last.method] || last.method || 'Check-in'}${stats.streak > 1 ? ` · 🔥 ${stats.streak}-day streak` : ''}`;
-    document.getElementById('att-s-num').textContent = `SESSION #${visits.length}`;
-  } else success.hidden = true;
-
-  const byDay = {};
-  visits.forEach(v => {
-    const k = dayKey(new Date(v.at));
-    byDay[k] = (byDay[k] || 0) + 1;
+  attendanceControls(user);
+  const monday=Date.parse(visitDay())-((clubClock().getUTCDay()+6)%7)*86400000;
+  const cells=Array.from({length:84},(_,i)=>{
+    const key=new Date(monday+(i-77)*86400000).toISOString().slice(0,10);
+    const on=user.checkins.includes(key);
+    return key>visitDay()?'<i class="heat-spacer"></i>':'<i data-l="'+(on?3:0)+'" title="'+key+(on?' · Attended':' · No visit')+'"></i>';
   });
-  const monday = new Date();
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  let cells = '';
-  for (let w = 11; w >= 0; w--) {
-    for (let d = 0; d < 7; d++) {
-      const date = new Date(monday);
-      date.setDate(date.getDate() - w * 7 + d);
-      if (date > new Date()) { cells += '<i class="heat-spacer"></i>'; continue; }
-      const k = dayKey(date);
-      const n = byDay[k] || 0;
-      const level = n === 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : 3;
-      cells += `<i data-l="${level}" title="${k}: ${n} visit${n === 1 ? '' : 's'}"></i>`;
-    }
-  }
-  document.getElementById('att-heat').innerHTML =
-    '<span class="heat-labels"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span>S</span></span>' + cells;
-
+  document.getElementById('att-heat').innerHTML=cells.join('');
   const ch = stats.challenge;
   document.getElementById('ch-text').textContent = ch >= 30 ? '🏆 Challenge complete — 30 / 30!' : `${ch} / 30 days completed`;
   document.getElementById('ch-bar').style.width = `${Math.round((ch / 30) * 100)}%`;
@@ -1575,184 +1480,17 @@ const renderAttendance = user => {
     `<div class="badge${b.earned ? ' is-earned' : ''}"><strong>${b.earned ? '★' : '☆'} ${esc(b.name)}</strong><span>${esc(b.desc)}</span></div>`).join('');
 };
 
-const haversineM = (a, b, c, d) => {
-  const R = 6371000, t = Math.PI / 180;
-  const h = Math.sin((c - a) * t / 2) ** 2 + Math.cos(a * t) * Math.cos(c * t) * Math.sin((d - b) * t / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-};
-const fmtDist = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
-const geoCheckin = () => {
-  if (!('geolocation' in navigator)) return attStatus('Geolocation is not supported in this browser.', true);
-  attStatus('Locating you…');
-  navigator.geolocation.getCurrentPosition(pos => {
-    const g = ONYX.GYM_LOCATION;
-    const d = haversineM(pos.coords.latitude, pos.coords.longitude, g.lat, g.lng);
-    if (d <= g.radiusM) afterCheckin(doCheckin('geo'), 'geo');
-    else attStatus(`You're ${fmtDist(d)} from ONYX — step within ${g.radiusM} m of the gym to check in.`, true);
-  }, err => attStatus(err && err.code === 1
-    ? 'Location permission denied — allow it once to use GPS check-in.'
-    : 'Could not get your location — try again outside.', true),
-  { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
-};
-
-const nfcCheckin = async () => {
-  if (!('NDEFReader' in window)) {
-    attStatus('NFC scanning needs Android Chrome. On iPhone: tap the gym tag to open this page, then use GPS check-in.', true);
-    return;
-  }
-  attStatus('Hold your phone near the ONYX tag… (30s)');
-  try {
-    const reader = new NDEFReader();
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 30000);
-    await reader.scan({ signal: ctrl.signal });
-    reader.onreading = event => {
-      clearTimeout(timer);
-      let text = '';
-      try {
-        for (const rec of event.message.records) {
-          if (rec.recordType === 'url' || rec.recordType === 'text') text += new TextDecoder().decode(rec.data);
-        }
-      } catch (err) { /* unreadable record */ }
-      if (/onyx-checkin|onyxathletic/i.test(text)) afterCheckin(doCheckin('nfc'), 'nfc');
-      else attStatus('That is not an ONYX gym tag.', true);
-    };
-    reader.onreadingerror = () => { clearTimeout(timer); attStatus('Could not read the tag — try again.', true); };
-  } catch (err) {
-    attStatus('NFC unavailable or permission denied.', true);
-  }
-};
-
-let recTargetEmail = null;
-const staffUnlocked = () => canAccessTrainer(currentUser());
-const findMemberById = id => {
-  const norm = String(id || '').trim().toUpperCase();
-  if (!norm) return null;
-  const users = readUsers();
-  return Object.values(users).find(u =>
-    (u.memberId && u.memberId.toUpperCase() === norm) ||
-    (u.memberId && u.memberId.toUpperCase() === `ONYX-${norm}`) ||
-    (u.memberId && u.memberId.toUpperCase().endsWith(norm))) || null;
-};
-const verifyPassCode = (member, code) => {
-  const clean = String(code || '').replace(/\D/g, '');
-  if (clean.length !== 6 || !member.passSecret) return false;
-  const now = slotNow();
-  return [now - 1, now, now + 1].some(s => passCode(member, s) === clean);
-};
-const recStatus = (msg, isErr) => {
-  const el = document.getElementById('rec-status');
-  if (!el) return;
-  el.textContent = msg || '';
-  el.classList.toggle('is-err', !!isErr);
-};
-const refreshRecToday = () => {
-  const el = document.getElementById('rec-today');
-  if (!el) return;
-  const today = dayKey();
-  const users = readUsers();
-  let n = 0;
-  Object.values(users).forEach(u => (u.visits || []).forEach(v => {
-    if (dayKey(new Date(v.at)) === today) n++;
-  }));
-  el.textContent = `${n} CHECK-IN${n === 1 ? '' : 'S'} TODAY · LOADED MEMBER RECORDS`;
-};
-const syncRecViews = () => {
-  const unlocked = staffUnlocked();
-  document.getElementById('rec-pin-view').hidden = unlocked;
-  document.getElementById('rec-main-view').hidden = !unlocked;
-  if (unlocked) refreshRecToday();
-};
-const renderRecMember = member => {
-  const box = document.getElementById('rec-member');
-  if (!box) return;
-  if (!member) { box.hidden = true; box.innerHTML = ''; return; }
-  const visits = (member.visits || []).length;
-  box.hidden = false;
-  box.innerHTML = `<strong>${esc(member.name)}</strong><span>${esc(member.memberId || '')} · ${esc(member.plan || 'NO PLAN')} · ${visits} VISITS</span>`;
-};
-
-/* ---------- attendance events (bound once) ---------- */
-(() => {
-  const manual = document.getElementById('att-manual');
-  if (manual) manual.addEventListener('click', () => afterCheckin(doCheckin('manual'), 'manual'));
-  const geo = document.getElementById('att-geo');
-  if (geo) geo.addEventListener('click', geoCheckin);
-  const nfc = document.getElementById('att-nfc');
-  if (nfc) nfc.addEventListener('click', nfcCheckin);
-  const recBtn = document.getElementById('att-reception');
-  if (recBtn) recBtn.addEventListener('click', () => {
-    if (!staffUnlocked()) return;
-    recTargetEmail = null;
-    renderRecMember(null);
-    recStatus('');
-    syncRecViews();
-    document.getElementById('reception-dialog').showModal();
-    setTimeout(() => {
-      const f = staffUnlocked() ? document.getElementById('rec-id') : document.getElementById('rec-pin');
-      if (f) f.focus();
-    }, 60);
-  });
-  const dialog = document.getElementById('reception-dialog');
-  if (dialog) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-  const find = document.getElementById('rec-find');
-  if (find) find.addEventListener('click', () => {
-    const member = findMemberById(document.getElementById('rec-id').value);
-    recTargetEmail = member ? member.email : null;
-    renderRecMember(member);
-    recStatus(member ? 'Member found — enter their 6-digit code.' : 'No member with that ID on this device.', !member);
-  });
-  const verify = document.getElementById('rec-verify');
-  if (verify) verify.addEventListener('click', () => {
-    if (!staffUnlocked()) return;
-    const users = readUsers();
-    const member = recTargetEmail ? users[recTargetEmail] : null;
-    if (!member) return recStatus('Find the member first.', true);
-    const code = document.getElementById('rec-code').value;
-    if (!verifyPassCode(member, code)) return recStatus('Code invalid or expired — ask for the fresh one.', true);
-    const res = doCheckin('reception', member);
-    if (res && res.suspended) return recStatus('Account suspended — see the manager.', true);
-    document.getElementById('rec-code').value = '';
-    renderRecMember(readUsers()[member.email]);
-    refreshRecToday();
-    if (res && !res.dup) {
-      recStatus(`✓ ${member.name.split(' ')[0]} checked in — session #${res.count}.`);
-      const me = currentUser();
-      if (me && me.email === member.email) { renderAttendance(me); renderToday(me); }
-    } else recStatus('Already checked in within the last minute.', true);
-  });
-  const pasteGo = document.getElementById('rec-paste-go');
-  if (pasteGo) pasteGo.addEventListener('click', () => {
-    const raw = document.getElementById('rec-paste').value.trim();
-    const m = raw.match(/^O1\.([A-Z0-9]{6})\.(\d{6})\.(\d+)$/i);
-    if (!m) return recStatus('That does not look like an ONYX QR payload.', true);
-    const member = findMemberById(m[1]);
-    if (!member) return recStatus('Member not found on this device.', true);
-    const slot = parseInt(m[3], 10);
-    if (Math.abs(slotNow() - slot) > 2 || passCode(member, slot) !== m[2])
-      return recStatus('QR expired — ask the member to show the fresh code.', true);
-    const res = doCheckin('qr', member);
-    if (res && res.suspended) return recStatus('Account suspended — see the manager.', true);
-    document.getElementById('rec-paste').value = '';
-    renderRecMember(readUsers()[member.email]);
-    refreshRecToday();
-    if (res && !res.dup) {
-      recStatus(`✓ ${member.name.split(' ')[0]} checked in via QR — session #${res.count}.`);
-      const me = currentUser();
-      if (me && me.email === member.email) { renderAttendance(me); renderToday(me); }
-    } else recStatus('Already checked in within the last minute.', true);
-  });
-  if (document.body.classList.contains('profile-page') && window.location.hash === '#gym-checkin') {
-    const section = document.getElementById('profile-attendance');
-    if (section) {
-      setTimeout(() => {
-        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        attStatus('ONYX tag detected — tap NFC tap above to finish check-in, or use GPS.');
-      }, 600);
-    }
-  }
-})();
-
+let attendanceDate=visitDay();
+function refreshClubDay(){
+  if(document.hidden||attendanceDate===visitDay())return;
+  attendanceDate=visitDay();
+  const me=currentUser();
+  if(me&&isMember(me)&&document.getElementById('profile-attendance')&&!document.getElementById('profile-attendance').hidden){renderAttendance(me);renderToday(me)}
+  else if(me&&isTrainer(me)&&document.getElementById('coach-dash'))renderCoachDash(me);
+}
+document.addEventListener('visibilitychange',refreshClubDay);
+setInterval(refreshClubDay,30000);
+if(location.hash==='#gym-checkin')requestAnimationFrame(()=>document.getElementById('profile-attendance')?.scrollIntoView());
 // First paint — runs after every module above is defined.
 /* First paint moved to end of file. */
 
@@ -1852,7 +1590,7 @@ const renderCoachGate = user => {
   } else {
     const r = roleOf(user);
     if (r === 'member') {
-      box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the coach area is not available. <a href="profile.html?v=7d58461975c1">Go to your member dashboard</a>, or ask a manager to give your account coach access.</p><button type="button" class="plan-ghost" id="coach-logout-gate">Log out</button>`;
+      box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the coach area is not available. <a href="profile.html?v=c3944044d939">Go to your member dashboard</a>, or ask a manager to give your account coach access.</p><button type="button" class="plan-ghost" id="coach-logout-gate">Log out</button>`;
     } else {
       box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — role ${esc(r)}. If you should have coach access, ask a manager to update your account. Owners and managers have access automatically.</p><a class="program-get-started pf-member-link" href="mailto:hello@onyx.example?subject=${encodeURIComponent(`Coach access request — ${user.email}`)}"><span>Request access</span></a><button type="button" class="plan-ghost" id="coach-logout-gate" style="margin-top:12px">Log out</button>`;
     }
@@ -1886,7 +1624,7 @@ const renderCoachDash = coach => {
   const weekKey = dayKey(in7);
   let checkinsToday = 0, sessions7 = 0, unread = 0;
   mine.forEach(m => {
-    (m.visits || []).forEach(v => { if (dayKey(new Date(v.at)) === today) checkinsToday++; });
+    (m.visits || []).forEach(v => { if (visitDay(v.at)===visitDay()) checkinsToday++; });
     (m.sessions || []).forEach(s => { if (s.status === 'scheduled' && s.date >= today && s.date < weekKey) sessions7++; });
     unread += threadUnreadCoach(coach, m);
   });
@@ -1895,6 +1633,7 @@ const renderCoachDash = coach => {
   document.getElementById('coach-stats').innerHTML = [
     [mine.length, 'CLIENTS'], [sessions7, 'SESSIONS / 7 DAYS'], [checkinsToday, 'CHECK-INS TODAY'], [unread, 'UNREAD MSGS']
   ].map(([v, l]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('');
+  renderRegister('coach-stats',mine,()=>renderCoachDash(currentUser()));
   const poolBox = document.getElementById('coach-pool');
   poolBox.hidden = !canAccessAdmin(coach);
   poolBox.previousElementSibling.hidden = poolBox.hidden;
@@ -1959,7 +1698,7 @@ const renderClientDetail = (coach, m) => {
     `<div class="crow"><button type="button" data-act="modify"${ap && ap.week ? '' : ' disabled'}>Modify exercises</button><button type="button" data-act="build">Build new</button></div>` +
     `<div class="crow"><select id="assign-picker" aria-label="Program to assign">${programs.map(x => `<option value="${x.tag}:${x.id}">${esc(x.name)} · ${x.week.length}d</option>`).join('')}</select><button type="button" data-act="assign">Assign to client</button></div></section>` +
   `<section class="cblock"><span class="today-tag">SESSIONS</span><ul class="clist">` +
-    (upcoming.length ? upcoming.map(s => `<li><span><strong>${esc(fmtDate(`${s.date}T12:00:00`))} · ${esc(s.time)}${s.status === 'requested' ? ' · REQUESTED' : ''}</strong>${esc(s.type || 'Session')}${s.note ? ` — ${esc(s.note)}` : ''}</span><span class="cbtns">${s.status === 'requested' ? `<button type="button" data-act="session-confirm" data-id="${s.id}">Confirm</button><button type="button" data-act="session-decline" data-id="${s.id}">Decline</button>` : `<button type="button" data-act="session-done" data-id="${s.id}">Done</button><button type="button" data-act="session-cancel" data-id="${s.id}">Cancel</button>`}${m.phone ? `<a class="wa-link" target="_blank" rel="noopener" href="https://wa.me/91${m.phone}?text=${encodeURIComponent(`Hi ${m.name}, confirming your ${s.type || 'session'} on ${s.date} at ${s.time} — ONYX Athletic Club`)}">WA</a>` : ''}</span></li>`).join('') : '<li class="log-empty">Nothing booked.</li>') + `</ul>` +
+    (upcoming.length ? upcoming.map(s => `<li><span><strong>${esc(fmtDate(`${s.date}T12:00:00`))} · ${esc(s.time)}${s.status === 'requested' ? ' · REQUESTED' : ''}</strong>${esc(s.type || 'Session')}${s.note ? ` — ${esc(s.note)}` : ''}</span><span class="cbtns">${s.status === 'requested' ? `<button type="button" data-act="session-confirm" data-id="${s.id}">Confirm</button><button type="button" data-act="session-decline" data-id="${s.id}">Decline</button>` : `<button type="button" ${slotPast(s.date,s.time)?'':'disabled title="Available after the session starts"'} data-act="session-done" data-id="${s.id}">Done</button><button type="button" data-act="session-cancel" data-id="${s.id}">Cancel</button>`}${m.phone ? `<a class="wa-link" target="_blank" rel="noopener" href="https://wa.me/91${m.phone}?text=${encodeURIComponent(`Hi ${m.name}, confirming your ${s.type || 'session'} on ${s.date} at ${s.time} — ONYX Athletic Club`)}">WA</a>` : ''}</span></li>`).join('') : '<li class="log-empty">Nothing booked.</li>') + `</ul>` +
     `<form data-form="session" class="cform"><input type="date" name="sdate" required /><input type="time" name="stime" required /><input name="stype" maxlength="30" placeholder="Type — PT / Assessment" /><input name="snote" maxlength="80" placeholder="Note (optional)" /><button type="submit">Book session</button></form>` +
     (past.length ? `<p class="csub">PAST: ${past.slice(0, 5).map(s => `${esc(s.date.slice(5))} ${esc(s.status)}`).join(' · ')}</p>` : '') + `</section>` +
   `<section class="cblock"><span class="today-tag">GOALS</span>${clientGoalLine(m)}<ul class="clist">` +
@@ -1982,7 +1721,7 @@ const renderClientDetail = (coach, m) => {
     (thread.length ? thread.map(x => `<p class="${x.from === 'coach' ? 'from-me' : 'from-coach'}"><span>${x.img ? `<img src="${x.img}" alt="Shared photo" loading="lazy" />` : ''}${esc(x.text || '')}</span><small>${esc(fmtDate(x.at))}</small></p>`).join('') : '<p class="log-empty">No messages yet.</p>') + `</div>` +
     `<form data-form="msg" class="cform"><input name="text" maxlength="500" placeholder="Message this member…" /><label class="pc-attach" title="Attach a photo">📎<input type="file" name="photo" accept="image/*" hidden /></label><button type="submit">Send</button></form></section>` +
   `<section class="cblock"><span class="today-tag">ATTENDANCE</span><p class="csub">${stats.pct}% · STREAK ${stats.streak} (BEST ${stats.best}) · ${stats.total} VISITS · ${stats.monthDays} THIS MONTH</p><ul class="clist">` +
-    (visits.length ? [...visits].reverse().slice(0, 6).map(v => `<li><span><strong>${esc(fmtDate(v.at))}</strong>${esc(String(METHOD_LABELS[v.method] || v.method || 'Check-in').toUpperCase())}</span></li>`).join('') : '<li class="log-empty">No visits yet.</li>') + `</ul></section>` +
+    (visits.length ? [...visits].reverse().slice(0, 6).map(v => `<li><span><strong>${esc(visitLabel(v.at))} · ${visitTime(v.at)}${v.out?' – '+visitTime(v.out):''}</strong>${esc(String(METHOD_LABELS[v.method] || v.method || 'Check-in').toUpperCase())}</span></li>`).join('') : '<li class="log-empty">No visits yet.</li>') + `</ul></section>` +
   `<section class="cblock"><span class="today-tag">WORKOUT HISTORY</span>` +
     (doneDates.length ? `<div class="chips">${doneDates.map(d => `<span>${esc(d.slice(5))} ✓</span>`).join('')}</div>` : '<p class="log-empty">No completed workouts logged.</p>') +
     `<p class="csub">MEMBERSHIP: ${esc(memberStatus(m))}${p ? ` · GOAL ${(GOAL_LABELS[p.goal] || '').toUpperCase()} · ${p.weight} → ${p.target} KG` : ''}</p></section>` +
@@ -2167,10 +1906,15 @@ const openDiet = () => {
         const s = (m.sessions || []).find(x => x.id === btn.dataset.id);
         if (!s) return;
         if (act === 'session-confirm' && slotPast(s.date,s.time)) return window.alert('This time has passed. Please arrange another slot.');
+        if(act==='session-done' && (s.status!=='scheduled'||!slotPast(s.date,s.time)))return window.alert('A confirmed session can be completed after its start time.');
         s.status = act === 'session-done' ? 'done' : act === 'session-confirm' ? 'scheduled' : 'cancelled';
         pushNotif(m, s.status === 'done' ? '✅' : s.status === 'scheduled' ? '📅' : '❌', `Session on ${s.date} ${s.status === 'scheduled' ? 'confirmed by your coach' : 'marked ' + s.status}.`);
-        if (act === 'session-done' && s.date === dayKey()) doCheckin('pt', m);
+        if (act==='session-done' && s.date===visitDay() && !todayVisit(m)){
+          const logged=visitAction(m.email,'in','pt');
+          if(logged.error)return window.alert(logged.message);
+        }
         saveMember(m);
+        renderCoachDash(coach);
         refreshClientDetail();
       }
       if (act === 'note-del' || act === 'note-share') {
@@ -3329,7 +3073,7 @@ const renderBoard = me => {
   const box = document.getElementById('ch-board');
   if (!box || !me) return;
   document.querySelectorAll('#ch-tabs button').forEach(b => b.classList.toggle('is-on', b.dataset.board === boardMode));
-  const month = dayKey().slice(0, 7);
+  const month = visitDay().slice(0, 7);
   const rows = Object.values(readUsers())
     .filter(u => u && isMember(u) && u.name)
     .map(u => {
@@ -3337,7 +3081,7 @@ const renderBoard = me => {
       try { best = attendanceStats(u).best || 0; } catch (err) { best = 0; }
       return {
         name: u.name, me: u.email === me.email,
-        visits: (u.visits || []).filter(v => String(v.at || '').slice(0, 7) === month).length,
+        visits: (u.visits || []).filter(v => visitDay(v.at).slice(0,7) === month).length,
         points: pointsOf(u), streak: best
       };
     })
@@ -3421,7 +3165,7 @@ const computeNotifs = user => {
     if (gap >= 5) out.push({ key: 'away', icon: '👋', text: `We haven't seen you in ${gap} days — ready for your next workout?`, goto: 'profile-today' });
   }
   const st = calcStreak(user.checkins);
-  if (st >= 3 && !(user.checkins || []).includes(today)) out.push({ key: 'streak', icon: '🔥', text: `${st}-day streak at risk — train today to keep it alive.`, goto: 'profile-today' });
+  if (st >= 3 && !todayVisit(user)) out.push({ key: 'streak', icon: '🔥', text: `${st}-day streak at risk — train today to keep it alive.`, goto: 'profile-today' });
   if (user.dob && String(user.dob).slice(5) === today.slice(5)) out.push({ key: 'bday', icon: '🎂', text: `Happy Birthday, ${user.name.split(' ')[0]}! Show this for 15% off your next renewal.` });
   return out;
 };
@@ -3570,7 +3314,7 @@ const renderBooking = user => {
   }
   document.getElementById('bk-trainers').innerHTML = coaches.length ? coaches.map(c =>
     `<button type="button" data-bk-trainer="${esc(c.email)}" class="${bkSel.trainer === c.email ? 'is-on' : ''}"><strong>${esc(c.name)}</strong><span>${c.email === user.assignedCoach ? 'YOUR COACH' : esc(c.email)}</span></button>`
-  ).join('') : '<p class="log-empty">No trainer is currently available. <a href="index.html?v=7d58461975c1#visit">Contact the club to arrange a session.</a></p>';
+  ).join('') : '<p class="log-empty">No trainer is currently available. <a href="index.html?v=c3944044d939#visit">Contact the club to arrange a session.</a></p>';
   document.getElementById('bk-type').value = bkSel.type;
   for (const id of ['bk-dates','bk-slots','bk-confirm','bk-type']) document.getElementById(id).hidden = !coaches.length;
   const dates = [];
