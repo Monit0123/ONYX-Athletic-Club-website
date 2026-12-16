@@ -16,10 +16,16 @@ const tour = (() => {
   const paths={member:'profile.html',trainer:'trainers.html',admin:'admin.html'};
   const presets={member,trainer,admin};
   const account=(name,email,role,ago=0)=>({name,email,role,supabaseRole:role,supabaseId:'preview-'+email.split('@')[0],supabaseToken:'preview-'+email,createdAt:date(-ago)});
-  const activate=(u,plan,start=0)=>{
+  const activate=(u,plan,start=0,renew=false)=>{
     const months={'Monthly':1,'3 months':3,'6 months':6,'12 months':12}[plan]||1;
-    const end=new Date(date(start));end.setMonth(end.getMonth()+months);
-    Object.assign(u,{plan,activatedAt:date(start),expiresAt:end.toISOString(),membershipStatus:'active',pendingPayment:null});
+    // Extend in club time and clamp month ends, including February.
+    const carry=renew && u.membershipStatus==='active' && Date.parse(u.expiresAt)>Date.now();
+    const end=new Date(Date.parse(carry?u.expiresAt:date(start))+19800000);
+    const d=end.getUTCDate();
+    end.setUTCMonth(end.getUTCMonth()+months+1,0);
+    end.setUTCDate(Math.min(d,end.getUTCDate()));
+    end.setTime(end.getTime()-19800000);
+    Object.assign(u,{plan,activatedAt:carry?u.activatedAt:date(start),expiresAt:end.toISOString(),membershipStatus:'active',pendingPayment:null});
   };
   const seed=()=>{
     if (previewStore.getItem('onyx-users')) return;
@@ -64,7 +70,7 @@ const tour = (() => {
     const users=readUsers(),email=role==='member'?previewStore.getItem('focus')||member:presets[role];
     previewStore.setItem('onyx-session',users[email]?.role===role?email:presets[role]);
   };
-  const jump=role=>{choose(role);location.href=paths[role]+'?v=c3944044d939'};
+  const jump=role=>{choose(role);location.href=paths[role]+'?v=31ec89afec52'};
   const api=async(url,opts={})=>{
     const uri=new URL(url,'https://example.invalid'),path=uri.pathname,route=path.split('/').pop(),method=opts.method||'GET';
     const input=opts.body?JSON.parse(opts.body):{}, actor=currentUser(), users=readUsers();
@@ -880,7 +886,7 @@ const currentUser = () => {
   const users = readUsers();
   return email && users[email]?.supabaseId && users[email]?.supabaseToken ? users[email] : null;
 };
-const endSession=()=>{previewStore.removeItem(SESSION_KEY);location.href='index.html?v=c3944044d939#demo';};
+const endSession=()=>{previewStore.removeItem(SESSION_KEY);location.href='index.html?v=31ec89afec52#demo';};
 const saveCurrentUser = record => {
   const users = readUsers();
   const prev = users[record.email] || {};
@@ -1112,14 +1118,14 @@ const handlePostAuth = (user, opts = {}) => {
     if (!document.body.classList.contains('admin-page')) {
       // If on profile or trainer page, or coming from index with ?redirect, go to admin
       if (document.body.classList.contains('profile-page') || document.body.classList.contains('coach-page') || isSignup) {
-        window.location.href = 'admin.html?v=c3944044d939';
+        window.location.href = 'admin.html?v=31ec89afec52';
         return;
       }
     }
   } else if (role === 'trainer') {
     if (!document.body.classList.contains('coach-page') && !document.body.classList.contains('admin-page')) {
       if (document.body.classList.contains('profile-page') || isSignup) {
-        window.location.href = 'trainers.html?v=c3944044d939';
+        window.location.href = 'trainers.html?v=31ec89afec52';
         return;
       }
     }
@@ -1343,14 +1349,14 @@ const routeByRole = user => {
   if ((role === 'admin' || role === 'manager') && !onAdmin) {
     // Avoid redirect loop from index — only auto-route when coming from auth or profile/coach pages
     if (onProfile || onCoach || window.location.pathname.includes('profile.html') || window.location.pathname.includes('trainers.html')) {
-      window.location.href = 'admin.html?v=c3944044d939';
+      window.location.href = 'admin.html?v=31ec89afec52';
     }
   } else if (role === 'trainer' && !onCoach && !onAdmin) {
     if (onProfile) {
-      window.location.href = 'trainers.html?v=c3944044d939';
+      window.location.href = 'trainers.html?v=31ec89afec52';
     }
   } else if (role === 'member' && (onAdmin || onCoach)) {
-    window.location.href = 'profile.html?v=c3944044d939';
+    window.location.href = 'profile.html?v=31ec89afec52';
   }
 };
 
@@ -1385,6 +1391,10 @@ function reconcileVisits(u){
   const source=Array.isArray(u.visits)?u.visits:(u.checkins||[]).map(d=>({at:d+'T12:00:00+05:30',method:'manual'}));
   for(const v of source.filter(v=>v && Number.isFinite(Date.parse(v.at)) && Date.parse(v.at)<=Date.now()).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))){
     const key=visitDay(v.at);
+    if(key<visitDay()&&!v.out){
+      v.out=key+'T23:59:59.999+05:30';
+      v.autoClosed=true;
+    }
     if(!unique.has(key))unique.set(key,v);
   }
   u.visits=[...unique.values()];
@@ -1421,6 +1431,7 @@ function visitAction(email,action,method,proof=''){
     if(action!=='in')return fail('Unknown action');
     if(v)return fail('Attendance already recorded today.');
     if(visitBlock(u))return fail(visitBlock(u));
+    if(own && previewStore.getItem('staffOnly'))return fail('Show your member pass at reception.');
     if(own)method='manual';
     else if(proof){
       if(!u.passSecret || !u.memberId)return fail('Open the member pass first.');
@@ -1447,11 +1458,13 @@ function renderRegister(anchor,roster,refresh){
   const field=panel.querySelector('input'), filter=panel.querySelector('select'), rows=panel.querySelector('.reg-rows'), feedback=panel.querySelector('[role=status]');
   const directory=readUsers();
   const members=roster.map(m=>directory[m.email]).filter(Boolean);
+  staffBrief(anchor,members);
   const calendar=panel.querySelector('input[type=date]');
   if(!calendar.value||calendar.value===calendar.max)calendar.value=visitDay();
   calendar.max=visitDay();
   const count=members.filter(todayVisit).length;
   panel.querySelector('small').textContent=members.filter(m=>{const v=todayVisit(m);return v&&!v.out}).length+' inside · '+count+' visits today';
+  if(isAdminStrict(currentUser()))ownerAttendance(panel,members,refresh);
   function draw(){
     const q=field.value.trim().toLowerCase();
     const date=calendar.value||visitDay();
@@ -1462,7 +1475,7 @@ function renderRegister(anchor,roster,refresh){
     const matches=members.filter(m=>(history?!!relevant(m):!filter.value||filter.value===visitState(m))&&[m.name,m.memberId].some(x=>x?.toLowerCase().includes(q)));
     rows.innerHTML=matches.map(m=>{
       const v=relevant(m),status=history?'Visited':visitState(m);
-      return '<div class="reg-row"><div><strong>'+esc(m.name)+'</strong><small>'+esc(status)+(v?' · '+visitTime(v.at)+(v.out?' – '+visitTime(v.out):'')+' · '+esc(visitMethods[v.method]||'Visit'):'')+'</small></div>'+
+      return '<div class="reg-row"><div><strong>'+esc(m.name)+'</strong><small>'+esc(status)+(v?' · '+visitTime(v.at)+(v.out?' – '+visitTime(v.out):'')+' · '+esc(visitMethods[v.method]||'Visit')+(v.autoClosed?' · Auto-closed':''):'')+'</small></div>'+
         (history||v?.out||(!v&&visitBlock(m))?'':'<button type="button" data-visit="'+esc(m.email)+'" data-direction="'+(v?'out':'in')+'">'+(v?'Check out':'Check in')+'</button>')+'</div>';
     }).join('')||'<p class="reg-note">No matching members.</p>';
   }
@@ -1811,12 +1824,12 @@ const captureSiteDefaults = () => {
         siteDefaults.hoursText = p ? p.textContent : null;
       }
       if (label && label.textContent.trim() === 'CALL US') {
-        const a = div.querySelector('a[href^="tel:"]');
+        const a = div.querySelector('a');
         siteDefaults.phoneHref = a ? a.getAttribute('href') : null;
         siteDefaults.phoneText = a ? a.textContent : null;
       }
       if (label && label.textContent.trim() === 'EMAIL') {
-        const a = div.querySelector('a[href^="mailto:"]');
+        const a = div.querySelector('a');
         siteDefaults.emailText = a ? a.textContent : null;
       }
       if (label && label.textContent.trim() === 'ADDRESS') {
@@ -1828,6 +1841,12 @@ const captureSiteDefaults = () => {
 const applySiteContent = () => {
   captureSiteDefaults();
   const site = siteData();
+  document.querySelectorAll('.wordmark').forEach(mark=>{
+    const brand=(site.brand||'ONYX').toUpperCase();
+    mark.replaceChildren(document.createElement('span'),brand);
+    mark.setAttribute('aria-label',brand+' home');
+    mark.classList.toggle('custom-mark',brand.length>5);
+  });
   const prices = site.prices || {};
   Object.keys(SITE_DEFAULT_PRICES).forEach(plan => {
     const val = parseFloat(prices[plan]);
@@ -1842,6 +1861,9 @@ const applySiteContent = () => {
     const perMo = card.querySelectorAll('ul li')[2];
     const mo = SITE_PLAN_MONTHS[plan] || 1;
     if (perMo) perMo.textContent = `≈ ${inr(Math.round(val / mo))} / month`;
+  });
+  document.querySelectorAll('.hero-trust strong,#membership strong').forEach(el=>{
+    if(/^₹[0-9,]+( \/ month)?$/.test(el.textContent))el.textContent=inr(PLAN_PRICES.Monthly)+(el.closest('.hero-trust')?' / month':'');
   });
   const mem = document.getElementById('membership');
   let banner = document.getElementById('cms-offer');
@@ -1887,7 +1909,7 @@ const applySiteContent = () => {
       if (p) p.textContent = contact.hours || siteDefaults.hoursText || p.textContent;
     }
     if (key === 'CALL US') {
-      const a = div.querySelector('a[href^="tel:"]');
+      const a = div.querySelector('a');
       if (!a) return;
       if (contact.phone) {
         const digits = String(contact.phone).replace(/\D/g, '');
@@ -1903,7 +1925,7 @@ const applySiteContent = () => {
       }
     }
     if (key === 'EMAIL') {
-      const a = div.querySelector('a[href^="mailto:"]');
+      const a = div.querySelector('a');
       if (!a) return;
       if (contact.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email)) {
         a.href = 'mailto:' + contact.email;
@@ -1978,7 +2000,7 @@ window.addEventListener('DOMContentLoaded', () => {
     endSession();
     for (const store of [previewStore, previewStore]) {
       Object.keys(store).filter(key => /^onyx[-_]/i.test(key)).forEach(key => store.removeItem(key));
-    } window.location.href = 'index.html?v=c3944044d939';
+    } window.location.href = 'index.html?v=31ec89afec52';
   });
 })();
 
@@ -2324,7 +2346,7 @@ window.addEventListener('DOMContentLoaded', () => {
 /* ---------------------------------------------------------------------------
    IN-PAGE PLAN BUTTONS — open the plans dialog in place.
    Pages that list the plans in the page body (membership.html) used to render
-   "Start monthly" as <a href="index.html?v=c3944044d939#membership">: a round trip back to the
+   "Start monthly" as <a href="index.html?v=31ec89afec52#membership">: a round trip back to the
    home page that also threw away the plan the visitor had just picked. Those
    are now real buttons that open #plans-dialog on the CURRENT page with that
    plan already selected, so the next tap is Continue -> secure payment.
@@ -2343,7 +2365,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!dialogCards.length) {
     pageCards.forEach(card => {
       const button = card.querySelector('.plan-select');
-      if (button) button.addEventListener('click', () => { window.location.assign('index.html?v=c3944044d939#membership'); });
+      if (button) button.addEventListener('click', () => { window.location.assign('index.html?v=31ec89afec52#membership'); });
     });
     return;
   }
@@ -2526,23 +2548,36 @@ function startTour(){
   };
   const button=(action,name,detail,primary=false)=>`<button type="button" data-tour="${action}" class="tour-row${primary?' primary':''}"><span><b>${name}</b>${detail?'<span>'+detail+'</span>':''}</span><svg aria-hidden="true" class="move-icon next" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12H20M13 5l7 7-7 7"/></svg></button>`;
   const menu=()=>show('Interactive demo','Explore the club','Switch roles to follow the same activity. Sample data stays in this tab. Use fictional details only.',
+    button('guide','Take the guided tour','Join, check in and follow a member across roles',true)+
     button('member','Member dashboard','Book a session, log a workout or message a coach')+
     button('trainer','Trainer dashboard','Confirm bookings and assign training plans')+
     button('admin','Owner dashboard','Manage members, trial leads and reports')+
-    button('register','Try registration','Create a sample account and activate a plan',true)+
-    '<div class="tour-foot"><a href="index.html?v=c3944044d939">Visit website</a><button data-tour="reset">Reset demo</button></div>');
-  const register=()=>show('New member','Join the club','Try the signup experience with a sample name. No password or email is needed.',
+    button('register','Try registration','Create a sample account and activate a plan')+
+    button('enquire','Get this site for your gym','Prepare a customisation enquiry')+
+    '<div class="tour-foot"><a href="index.html?v=31ec89afec52">Visit website</a><button data-tour="reset">Reset demo</button></div>');
+  box.addEventListener('close',()=>{pendingPlan=null;selected=null});
+  const register=()=>show(previewStore.getItem('guided')?'Tour 1 of 6':'New member','Join the club','Try the signup experience with a sample name. No password or email is needed.',
     '<form id="tour-signup"><label>Sample member name<input name="name" required minlength="2" maxlength="38" value="Sam Taylor" autocomplete="off"></label><button type="submit" class="tour-row primary"><b>Create demo account</b><svg aria-hidden="true" class="move-icon next" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12H20M13 5l7 7-7 7"/></svg></button></form><button data-tour="menu" class="tour-link">Back to roles</button>');
-  const offer=()=>show('Registration complete','Choose a plan','Your sample account is ready. Pick a plan to preview checkout or explore the free dashboard.',
+  const offer=()=>show(previewStore.getItem('guided')?'Tour 2 of 6':'Registration complete','Choose a plan','Your sample account is ready. Pick a plan to preview checkout or explore the free dashboard.',
     Object.entries(PLAN_PRICES).map(([plan,price])=>button('buy:'+plan,plan,inr(price))).join('')+'<button class="tour-link" data-tour="member">Continue without a plan</button>');
-  let selected;
-  const checkout=plan=>{
+  let selected, pendingPlan;
+  const enquiry=()=>show(previewStore.getItem('guided')?'Tour 6 of 6':'For gym owners','Make it yours','Customise the brand, plans, timetable and staff roles. Copy this brief and send it to the person who shared the demo.',
+    '<label for="brief">Editable enquiry</label><textarea id="brief" rows="6" maxlength="900">I’d like a proposal for my gym based on the ONYX demo. Please include branding, membership plans, attendance, staff dashboards, hosting and ongoing support. What would setup cost and how long would it take?</textarea>'+button('copy','Copy enquiry','Nothing is sent automatically',true)+'<p role="status" id="copied"></p><button class="tour-link" data-tour="menu">Back to demo</button>');
+  const checkout=(plan,confirmed=false)=>{
+    if(!confirmed && role!=='member' && !previewStore.getItem('focus')){
+      pendingPlan=plan;
+      return show('Membership preview','Who is joining?',esc(plan)+' · Use fictional details. No real payments.',
+        button('new','New member','Keep this selection and create a sample account',true)+button('existing','Existing member','Continue with Riya Kapoor'));
+    }
     const price=Number(siteData().prices?.[plan])||PLAN_PRICES[plan]||{'Single PT session':799,'8-session PT pack':4999,'12-session PT pack':6999}[plan];
     if(!price)return menu();
-    selected=plan;
+    selected=plan;pendingPlan=null;
     const u=readUsers()[previewStore.getItem('focus')||tour.presets.member]||readUsers()[tour.presets.member];
-    show('Simulated checkout',esc(plan),'For '+esc(u.name)+'. This preview uses no payment details and charges no money.',
-      '<div class="tour-total"><span>Demo total</span><strong>'+inr(price)+'</strong></div>'+button('pay','Simulate payment','Preview immediate activation',true)+'<button class="tour-link" data-tour="register">Try as a new member</button>');
+    const extension=!plan.includes('PT')&&!visitBlock(u);
+    const projected={...u};
+    if(extension)tour.activate(projected,plan,0,true);
+    show('Simulated checkout',esc(plan),'For '+esc(u.name)+'. '+(extension?'Your current time is protected. '+esc(plan)+' applies now and extends access through '+visitLabel(projected.expiresAt)+'. ':'')+'No money will be charged.',
+      '<div class="tour-total"><span>Demo total</span><strong>'+inr(price)+'</strong></div>'+button('pay','Simulate payment','Activate in this tab',true)+'<button class="tour-link" data-tour="new">Try as a new member</button>');
   };
   const pay=()=>{
     if(!selected)return;
@@ -2550,8 +2585,9 @@ function startTour(){
     tour.choose('member');
     const u=currentUser();
     if(plan.includes('PT'))(u.ptPurchases ||= []).push({plan,expires_at:tour.date(90)});
-    else tour.activate(u,plan);
-    u.lastPayment={ref:'DEMO-'+Date.now(),plan,source:'Simulation',verified:false};
+    else tour.activate(u,plan,0,true);
+    u.lastPayment={amount:PLAN_PRICES[plan]||{'Single PT session':799,'8-session PT pack':4999,'12-session PT pack':6999}[plan],at:new Date().toISOString(),ref:'DEMO-'+Date.now(),plan,source:'Simulation',verified:false};
+    (u.receipts ||= []).push(u.lastPayment);
     pushNotif(u,'✓',plan+' activated in this demo.');
     saveCurrentUser(u);
     show('Simulation complete',plan.includes('PT')?'Training added':'Membership active',esc(u.name)+' · '+esc(plan)+'. No money was collected.',
@@ -2560,11 +2596,22 @@ function startTour(){
   const route=action=>{
     if(tour.paths[action])return tour.jump(action);
     if(action==='menu')return menu();
-    if(action==='register')return register();
+    if(action==='enquire')return enquiry();
+    if(action==='copy'){
+      const field=document.getElementById('brief'),status=document.getElementById('copied');
+      field.focus();field.select();
+      navigator.clipboard?.writeText(field.value).then(()=>status.textContent='Copied. Paste into your conversation with the presenter.').catch(()=>status.textContent='Copy the selected text using your device menu.');
+      if(!navigator.clipboard)status.textContent='Copy the selected text using your device menu.';
+      return;
+    }
+    if(action==='guide'){selected=null;previewStore.setItem('guided','1');pendingPlan=null;return register()}
+    if(action==='new'){pendingPlan=selected||pendingPlan;return register()}
+    if(action==='existing')return checkout(pendingPlan,true);
+    if(action==='register'){pendingPlan=null;return register()}
     if(action==='pay')return pay();
     if(action.startsWith('buy:'))return checkout(action.slice(4));
     if(action==='reset')return show('Fresh start','Reset this demo?','This clears only the sample activity in this tab.',button('restore','Restore sample club','Start a fresh tour',true)+button('menu','Go back','Keep my changes'));
-    if(action==='restore'){previewStore.clear();location.href='index.html?v=c3944044d939';}
+    if(action==='restore'){previewStore.clear();location.href='index.html?v=31ec89afec52';}
   };
   box.addEventListener('submit',e=>{
     if(e.target.id!=='tour-signup')return;
@@ -2573,7 +2620,7 @@ function startTour(){
     if(name.length<2){e.target.elements.name.value='Sam Taylor';e.target.elements.name.focus();return;}
     const users=readUsers(),email='guest'+Date.now()+'@example.invalid';
     users[email]={...tour.account(name,email,'member'),assignedCoach:tour.trainer};
-    writeUsers(users);previewStore.setItem('focus',email);tour.choose('member');offer();
+    writeUsers(users);previewStore.setItem('focus',email);tour.choose('member');if(pendingPlan)checkout(pendingPlan,true);else offer();
   });
   box.addEventListener('click',e=>{if(e.target===box)box.close();});
   const launch=document.createElement('button');
@@ -2589,11 +2636,15 @@ function startTour(){
       e.preventDefault();e.stopImmediatePropagation();route(item.dataset.tour||'menu');
     }else if(/^(tel:|mailto:|https?:\/\/(wa\.me|www\.instagram\.com|api\.whatsapp\.com)|#preview-contact)/i.test(href)){
       e.preventDefault();e.stopImmediatePropagation();
-      show('Contact preview','Your club, your channels','This demonstration keeps calls, email and WhatsApp offline. Try the trial form and open Leads in the owner dashboard to follow up.',button('admin','View owner dashboard','See the sample leads')+button('menu','Explore roles','Continue the tour'));
+      show('Contact preview','Your club, your channels','This demonstration keeps calls, email and WhatsApp offline. Try the trial form and open Leads in the owner dashboard to follow up.',button('enquire','Get this site for your gym','Copy a project enquiry')+button('admin','View owner dashboard','See the sample leads')+button('menu','Explore roles','Continue the tour'));
     }
   },true);
   window.onyxPreview={menu,checkout,show,button};
   if(location.hash==='#demo')menu();
+  if(location.hash==='#tour')route('guide');
+  if(location.hash==='#proposal')enquiry();
+  const footer=document.querySelector('footer');
+  if(footer)footer.insertAdjacentHTML('afterbegin','<button class="brief-link" data-tour="enquire">Want this for your gym? &nbsp; Get a proposal →</button>');
   if(location.hash==='#join')register();
 }
 startTour();
@@ -2671,3 +2722,105 @@ if(document.querySelector('#next-name')){showNextClass();setInterval(showNextCla
     observer.observe(el);
   });
 })();
+
+// Keep the walkthrough in the same tab as the sample accounts.
+function dayBrief(anchor,label,heading,detail,actions,step=0){
+  const mount=document.getElementById(anchor);
+  if(!mount)return;
+  let card=document.getElementById(anchor+'-brief');
+  if(!card){
+    card=document.createElement('aside');
+    card.id=anchor+'-brief';
+    card.className='day-brief';
+    mount.after(card);
+  }
+  const progress=step?'<progress aria-label="Guided tour" max="6" value="'+step+'"></progress>':'';
+  card.innerHTML='<div><small>'+(step?'TOUR '+step+' / 6 · ':'')+esc(label)+'</small><strong>'+esc(heading)+'</strong><p>'+esc(detail)+'</p>'+progress+'</div><nav aria-label="Dashboard shortcuts">'+actions+'</nav>';
+}
+const briefAction=(key,text)=>'<button type="button" data-brief="'+key+'">'+text+'</button>';
+const briefRole=(key,text)=>'<button type="button" data-tour="'+key+'">'+text+'</button>';
+function memberBrief(user){
+  const guided=previewStore.getItem('guided'),visit=todayVisit(user),block=visitBlock(user);
+  const next=(user.sessions||[]).filter(s=>s.status==='scheduled'&&Date.parse(s.date+'T'+s.time+':00+05:30')>=Date.now()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+  const workout=document.getElementById('td-workout-title')?.textContent.trim();
+  dayBrief('pf-stats','Today · '+(user.plan||'Guest'),visitState(user),
+    (!visit&&!block&&previewStore.getItem('staffOnly')?'Staff check-in only. Open Attendance in the trainer view. ':
+    (next?'Next session · '+next.date+' at '+next.time+' IST. ':'')+
+    (guided?(visit?'Follow your visit in the trainer dashboard.':'Simulate arrival at reception in this tab.'):block?'Choose a plan to start training.':workout||'Explore your training schedule.')),
+    (guided&&visit?briefRole('trainer','See trainer view'):'')+
+    (block&&!visit?briefAction('plans','View plans'):visit?.out?'':!visit&&previewStore.getItem('staffOnly')?briefRole('trainer','Go to reception'):briefAction('visit',visit?'Check out':'Demo check-in'))+
+    briefAction('profile-today','Workout')+briefAction('profile-attendance','Pass & visits'),guided?3:0);
+}
+function staffBrief(anchor,members){
+  const owner=anchor==='admin-stats';
+  const focus=members.find(m=>m.email===previewStore.getItem('focus'));
+  const guided=focus&&previewStore.getItem('guided');
+  const away=members.filter(m=>!visitBlock(m)&&(m.visits.at(-1)?.at||m.activatedAt)<tour.date(-7));
+  const sessions=members.flatMap(m=>(m.sessions||[]).filter(s=>s.date===visitDay()&&['scheduled','requested'].includes(s.status)).map(s=>s.time+' '+m.name+' · '+s.status)).sort();
+  const unread=owner?0:members.reduce((n,m)=>n+threadUnreadCoach(currentUser(),m),0);
+  const leads=tour.table('leads').filter(l=>l.status==='lead').length;
+  const inside=members.filter(m=>todayVisit(m)&&!todayVisit(m).out).length;
+  const summary=owner?inside+' inside · '+leads+' new leads':sessions.length+' sessions today · '+unread+' unread';
+  const detail=(owner?'':sessions.join(' / ')+(sessions.length?' · ':''))+away.length+' away for 7+ days'+(away.length?' · '+away.slice(0,3).map(m=>m.name).join(', '):'');
+  dayBrief(anchor,owner?'Club pulse':'Coaching priorities',guided?focus.name+' · '+visitState(focus):summary,
+    (guided?summary+' · ':'')+detail,
+    (guided?(owner?briefRole('enquire','Get a proposal'):briefRole('admin','See owner view')):'')+
+    briefAction('desk','Attendance')+(owner?briefAction('leads','Leads')+briefAction('reports','Reports'):briefAction('clients','My clients')),guided?(owner?5:4):0);
+}
+document.addEventListener('click',e=>{
+  const key=e.target.closest('[data-brief]')?.dataset.brief;
+  if(!key)return;
+  if(key==='visit')return document.getElementById('att-manual').click();
+  if(key==='plans')return document.getElementById('ms-renew').click();
+  let target=document.getElementById(key);
+  if(key==='leads'||key==='reports'){
+    document.querySelector('[data-atab="'+key+'"]').click();
+    target=document.getElementById('adm-tabs');
+  }
+  if(key==='clients'||key==='desk'){
+    const desk=key==='desk';
+    target=document.getElementById(desk?'club-register':'coach-roster');
+    if(desk)target.open=true;
+    const search=document.querySelector(desk?'#club-register input[type=search]':'#roster-search');
+    search.value=previewStore.getItem('guided')?readUsers()[previewStore.getItem('focus')]?.name||'':'';
+    search.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  target?.scrollIntoView({block:'start'});
+});
+
+// Owner-only sample controls. A correction retains the original timestamps.
+function ownerAttendance(panel,members,refresh){
+  let tools=panel.querySelector('.desk-policy');
+  if(!tools){
+    tools=document.createElement('details');
+    tools.className='desk-policy';
+    panel.append(tools);
+  }
+  const visits=members.filter(todayVisit);
+  const history=tour.table('corrections');
+  tools.innerHTML='<summary>Access & corrections</summary>'+
+    '<label><input type="checkbox" '+(previewStore.getItem('staffOnly')?'checked':'')+'> Require staff check-in</label>'+
+    '<p>Applies to this demo tab. Staff can confirm a pass or check in a member at reception. Open visits close automatically at midnight in India.</p>'+
+    (visits.length?'<form><label>Correct an accidental check-in today<select required><option value="">Choose a visit</option>'+
+      visits.map(m=>'<option value="'+esc(m.email)+'">'+esc(m.name)+' · '+visitTime(todayVisit(m).at)+'</option>').join('')+
+      '</select></label><input aria-label="Correction reason" placeholder="Reason for correction" required maxlength="90" pattern=".*\\S.*"><button>Remove visit and log reason</button></form>':'')+
+    '<p>Correction history · '+history.length+'</p>'+
+    history.map(x=>'<p>'+esc(x.name)+' · '+visitLabel(x.visit.at)+' '+visitTime(x.visit.at)+' · '+esc(x.reason)+' · '+esc(x.by)+' at '+visitTime(x.at)+'</p>').join('');
+  tools.querySelector('input').onchange=e=>{
+    if(e.target.checked)previewStore.setItem('staffOnly','1');
+    else previewStore.removeItem('staffOnly');
+  };
+  const form=tools.querySelector('form');
+  if(form)form.onsubmit=e=>{
+    e.preventDefault();
+    const users=readUsers(),u=users[form.querySelector('select').value],actor=currentUser();
+    const reason=form.querySelector('input').value.trim(),visit=u&&todayVisit(u);
+    if(!visit||!reason||!isAdminStrict(actor))return;
+    if(!confirm('Remove today’s visit for '+u.name+'? The original will stay in correction history.'))return;
+    u.visits=u.visits.filter(v=>v!==visit);
+    reconcileVisits(u);
+    tour.put('corrections',[{name:u.name,visit,reason,by:actor.name,at:Date.now()},...history]);
+    writeUsers(users);
+    refresh();
+  };
+}

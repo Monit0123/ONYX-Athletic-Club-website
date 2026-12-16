@@ -363,7 +363,7 @@ const renderToday = user => {
     listEl.innerHTML = '<li>Your training week, diet plan and programs unlock the moment you join.</li>';
     doneBtn.disabled = false;
     doneBtn.textContent = 'View plans';
-    doneBtn.onclick = () => { window.location.href = 'index.html?v=c3944044d939#membership'; };
+    doneBtn.onclick = () => { window.location.href = 'index.html?v=31ec89afec52#membership'; };
   } else {
     const t = todaysSession(user);
     if (!t) {
@@ -635,7 +635,7 @@ const renderDashboard = user => {
       renderLibrary(user);
     }
     if (btn.dataset.act === 'start') {
-      if (!user.plan) { window.location.href = 'index.html?v=c3944044d939#membership'; return; }
+      if (!user.plan) { window.location.href = 'index.html?v=31ec89afec52#membership'; return; }
       user.activeProgram = { id: program.id, name: program.name, source: program.builtin ? 'library' : 'custom', week: JSON.parse(JSON.stringify(program.week)) };
       saveCurrentUser(user);
       renderProfile();
@@ -1420,6 +1420,7 @@ function memberVisit(action){
   document.getElementById('quick-result').textContent=result.error?result.message:result.message+' · '+visitTime(Date.now());
 }
 function attendanceControls(user){
+  memberBrief(user);
   const active=todayVisit(user), blocked=visitBlock(user);
   const state=visitState(user);
   for(const id of ['att-manual','td-checkin']){
@@ -1427,14 +1428,17 @@ function attendanceControls(user){
     if(!button)continue;
     button.textContent=active?active.out?'Visit complete':'Check out':blocked||'Check in at club';
     button.disabled=active?!!active.out:!!blocked;
+    if(!active&&!blocked&&previewStore.getItem('staffOnly')){
+      button.disabled=true;button.textContent='Check in at reception';
+    }
     button.onclick=()=>memberVisit(active?'out':'in');
   }
   document.getElementById('att-state').textContent=state;
   document.getElementById('att-s-sub').textContent=active?
     visitTime(active.at)+(active.out?' – '+visitTime(active.out):'')+' · '+(visitMethods[active.method]||'Club visit'):
-    blocked?'Contact the front desk to review your plan.':'One visit per day · All times in IST';
+    blocked?'Contact the front desk to review your plan.':'Simulated arrival · One visit per day · IST';
   document.getElementById('visit-history').innerHTML=user.visits.length?
-    user.visits.slice(-6).reverse().map(v=>'<li><span>'+visitLabel(v.at)+'<small>'+esc(visitMethods[v.method]||'Club visit')+'</small></span><span>'+visitTime(v.at)+(v.out?' – '+visitTime(v.out):'')+'</span></li>').join(''):
+    user.visits.slice(-6).reverse().map(v=>'<li><span>'+visitLabel(v.at)+'<small>'+esc(visitMethods[v.method]||'Club visit')+(v.autoClosed?' · Auto-closed':'')+'</small></span><span>'+visitTime(v.at)+(v.out?' – '+visitTime(v.out):'')+'</span></li>').join(''):
     '<li>Your first visit will appear here.</li>';
   document.getElementById('pass-valid').textContent=blocked||'Active membership';
 }
@@ -1590,7 +1594,7 @@ const renderCoachGate = user => {
   } else {
     const r = roleOf(user);
     if (r === 'member') {
-      box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the coach area is not available. <a href="profile.html?v=c3944044d939">Go to your member dashboard</a>, or ask a manager to give your account coach access.</p><button type="button" class="plan-ghost" id="coach-logout-gate">Log out</button>`;
+      box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the coach area is not available. <a href="profile.html?v=31ec89afec52">Go to your member dashboard</a>, or ask a manager to give your account coach access.</p><button type="button" class="plan-ghost" id="coach-logout-gate">Log out</button>`;
     } else {
       box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — role ${esc(r)}. If you should have coach access, ask a manager to update your account. Owners and managers have access automatically.</p><a class="program-get-started pf-member-link" href="mailto:hello@onyx.example?subject=${encodeURIComponent(`Coach access request — ${user.email}`)}"><span>Request access</span></a><button type="button" class="plan-ghost" id="coach-logout-gate" style="margin-top:12px">Log out</button>`;
     }
@@ -3314,7 +3318,7 @@ const renderBooking = user => {
   }
   document.getElementById('bk-trainers').innerHTML = coaches.length ? coaches.map(c =>
     `<button type="button" data-bk-trainer="${esc(c.email)}" class="${bkSel.trainer === c.email ? 'is-on' : ''}"><strong>${esc(c.name)}</strong><span>${c.email === user.assignedCoach ? 'YOUR COACH' : esc(c.email)}</span></button>`
-  ).join('') : '<p class="log-empty">No trainer is currently available. <a href="index.html?v=c3944044d939#visit">Contact the club to arrange a session.</a></p>';
+  ).join('') : '<p class="log-empty">No trainer is currently available. <a href="index.html?v=31ec89afec52#visit">Contact the club to arrange a session.</a></p>';
   document.getElementById('bk-type').value = bkSel.type;
   for (const id of ['bk-dates','bk-slots','bk-confirm','bk-type']) document.getElementById(id).hidden = !coaches.length;
   const dates = [];

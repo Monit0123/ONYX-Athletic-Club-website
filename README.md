@@ -1,16 +1,17 @@
 # ONYX Athletic Club
 
-[Explore the club](https://monit0123.github.io/ONYX-Athletic-Club-website/?v=c3944044d939) · [Live demo](https://trainwithonyx.fwh.is/?v=c3944044d939)
+[Explore the club](https://monit0123.github.io/ONYX-Athletic-Club-website/?v=31ec89afec52) · [Live demo](https://trainwithonyx.fwh.is/?v=31ec89afec52)
 
 A gym website and club management demo for Kharar, Punjab. Browse the training programmes, compare memberships and follow a booking from the member's request to the trainer's confirmation.
 
 ## Walkthrough
 
-1. Open **Explore demo** and choose **Try registration**. Use the sample name and select a membership.
-2. Select **Simulate payment** to see the activated membership in the member dashboard.
-3. Request a training session. Use **Switch role** to open the trainer dashboard and confirm the booking.
-4. Return to the member dashboard to see the confirmation. Open **Your visits** and check in at the club.
-5. Switch to the owner dashboard and open **Attendance desk**. Find the member, confirm checkout and review the visit. Trainers can manage attendance for their assigned members.
+1. Open **Explore demo** and select **Take the guided tour**. Keep this tab open as you switch roles.
+2. Register a fictional member, select a plan and simulate payment.
+3. Open the member dashboard and select **Demo check-in**.
+4. Select **See trainer view**, then **Attendance** to see the same member.
+5. Select **See owner view**. Review simulated collections in Reports, then try a wordmark and monthly price under Site.
+6. Choose **Get a proposal** to copy an editable brief. The demo sends nothing. Use **Switch role → Reset demo** for the next presentation.
 
 Each member can record one visit per calendar day in India. Pass codes and QR validation are simulated in the current browser tab.
 

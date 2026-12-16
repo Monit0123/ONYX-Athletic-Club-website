@@ -252,9 +252,9 @@ const renderAdmin = () => {
     } else {
       const r = roleOf(user);
       if (r === 'member') {
-        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the control center is not available. <a href="profile.html?v=c3944044d939">Go to your member dashboard</a>.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
+        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — this is a member account, so the control center is not available. <a href="profile.html?v=31ec89afec52">Go to your member dashboard</a>.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
       } else if (r === 'trainer') {
-        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — trainer account. Trainers use <a href="trainers.html?v=c3944044d939">Coach Dashboard</a>. Admin access requires manager/admin role.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
+        box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — trainer account. Trainers use <a href="trainers.html?v=31ec89afec52">Coach Dashboard</a>. Admin access requires manager/admin role.</p><button type="button" class="plan-ghost" id="admin-logout-gate">Log out</button>`;
       } else {
         box.innerHTML = `<p class="about-hero-desc">Signed in as ${esc(user.email)} — role ${esc(r)}. The control center needs an owner or manager account.</p>`;
       }
@@ -310,6 +310,8 @@ const renderAdmin = () => {
   const todayAtt=members.filter(todayVisit).length;
   renderRegister('admin-stats',members,refreshAdmin);
   document.getElementById('admin-stats').innerHTML = [
+    [inr(members.flatMap(m=>getMember(m.email)?.receipts||[]).filter(r=>visitDay(r.at).slice(0,7)===visitDay().slice(0,7)).reduce((n,r)=>n+r.amount,0)), 'SIMULATED COLLECTIONS · MONTH'],
+    [members.filter(m=>todayVisit(m)&&!todayVisit(m).out).length,'INSIDE NOW'],
     [inr(revenue), 'VALUE OF ACTIVE PLANS'], [inr(pending), 'PENDING PAYMENTS'],
     [active.length, 'ACTIVE MEMBERS'], [new30, 'NEW · 30 DAYS'],
     [expiring, 'EXPIRING ≤ 7 DAYS'], [todayAtt, "TODAY'S CHECK-INS"]
@@ -1003,7 +1005,7 @@ const renderAdminReports = () => {
   row('summary', 'period', reportPeriodLabel());
   row('summary', 'generated', new Date().toISOString());
   row('summary', 'active members', active.length);
-  row('summary', 'active revenue', revenue);
+  row('summary', 'active plan value', revenue);
   row('summary', 'avg membership days', avgDur);
   row('summary', 'churn %', churn);
   row('summary', 'joined in period', joined.length);
@@ -1014,7 +1016,28 @@ const renderAdminReports = () => {
     row('plan mix', `${plan} value`, n * planPrice(plan));
   });
 
-  document.getElementById('rp-revenue').innerHTML = `<strong>REVENUE &amp; MEMBERSHIP</strong>` +
+  const periods={};
+  let collected=0;
+  for(const m of members){
+    const account=getMember(m.email);
+    for(const r of account?.receipts||[]){
+      if(!inPeriod(r.at))continue;
+      collected+=r.amount;
+      const month=visitDay(r.at).slice(0,7);
+      (periods[month] ||= {amount:0,visits:0}).amount+=r.amount;
+    }
+    for(const v of account?.visits||[]){
+      if(!inPeriod(v.at))continue;
+      const month=visitDay(v.at).slice(0,7);
+      (periods[month] ||= {amount:0,visits:0}).visits++;
+    }
+  }
+  const months=Object.keys(periods).sort();
+  months.forEach(k=>{row('monthly visits',k,periods[k].visits);row('simulated collections INR',k,periods[k].amount)});
+  document.getElementById('rp-revenue').innerHTML =
+    '<strong>SIMULATED COLLECTIONS · '+inr(collected)+'</strong><p class="csub">Checkout previews in this tab only · No money received</p>'+
+    rpBars(months.map(k=>[k,periods[k].amount,inr(periods[k].amount)]))+
+    '<p class="csub">VISITS BY MONTH · SELECTED PERIOD</p>'+rpBars(months.map(k=>[k,periods[k].visits]))+ `<strong>REVENUE &amp; MEMBERSHIP</strong>` +
     (active.length
       ? `<p class="csub">ACTIVE PLAN VALUE ${inr(revenue)} \u00b7 AVG MEMBERSHIP ${avgDur} DAYS \u00b7 CHURN ${churn}% \u00b7 MOST POPULAR: ${popular ? esc(popular[0]) + ` (${popular[1]})` : '\u2014'}</p>` +
         `<p class="csub">${esc(reportPeriodLabel())}: ${joined.length} JOINED \u00b7 ${inr(booked)} NEW PLAN VALUE</p>` +
@@ -1092,6 +1115,7 @@ const renderAdminSite = () => {
   const form = document.getElementById('site-form');
   if (!form) return;
   const prices = site.prices || {};
+  form.elements.brand.value=site.brand||"";
   form.elements.pMonthly.value = prices['Monthly'] || '';
   form.elements.p3.value = prices['3 months'] || '';
   form.elements.p6.value = prices['6 months'] || '';
@@ -1241,7 +1265,7 @@ ${f.a}`).join('\n\n') : '';
       return lines.length >= 2 ? { q: lines[0].slice(0, 140), a: lines.slice(1).join(' ').slice(0, 600) } : null;
     }).filter(Boolean);
     const payload = {
-      prices,
+      prices,brand:form.elements.brand.value.trim().slice(0,10),
       offer: { title: form.elements.offerTitle.value.trim().slice(0, 80), text: form.elements.offerText.value.trim().slice(0, 200), active: form.elements.offerOn.checked },
       announcement: { text: form.elements.annText.value.trim().slice(0, 160), active: form.elements.annOn.checked },
       faqs,
